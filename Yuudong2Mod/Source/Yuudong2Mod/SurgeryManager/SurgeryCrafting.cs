@@ -14,6 +14,7 @@ namespace Yuudong2Mod.SurgeryManager
         {
             Created,
             Raised,
+            Resumed,
             AlreadyEnough,
             NoRecipe,
             NoBench,
@@ -54,29 +55,38 @@ namespace Yuudong2Mod.SurgeryManager
             return null;
         }
 
+        // 한 번에 여러 개를 만드는 레시피도 있어, 모자란 개수를 채우는 제작 횟수로 바꾼다.
+        private static int CraftsFor(RecipeDef recipe, ThingDef item, int missing)
+        {
+            int perCraft = recipe.products.FirstOrDefault(p => p.thingDef == item)?.count ?? 1;
+            return missing <= 0 ? 0 : (missing + perCraft - 1) / System.Math.Max(1, perCraft);
+        }
+
         public static Result Order(Map map, ThingDef item, int target)
         {
             Bill_Production existing = ExistingBill(map, item, out Building existingBench);
             if (existing != null)
             {
-                bool changed = existing.suspended || existing.paused;
+                bool resumed = existing.suspended || existing.paused;
                 existing.suspended = false;
                 existing.paused = false;
+                bool raised = false;
                 if (existing.repeatMode == BillRepeatModeDefOf.TargetCount && existing.targetCount < target)
                 {
                     existing.targetCount = target;
-                    changed = true;
+                    raised = true;
                 }
                 else if (existing.repeatMode == BillRepeatModeDefOf.RepeatCount)
                 {
-                    int missing = target - SurgeryPlanner.CountOnMap(map, item);
-                    if (existing.repeatCount < missing)
+                    int crafts = CraftsFor(existing.recipe, item, target - SurgeryPlanner.CountOnMap(map, item));
+                    if (existing.repeatCount < crafts)
                     {
-                        existing.repeatCount = missing;
-                        changed = true;
+                        existing.repeatCount = crafts;
+                        raised = true;
                     }
                 }
-                return new Result { outcome = changed ? Outcome.Raised : Outcome.AlreadyEnough, bill = existing, bench = existingBench };
+                Outcome outcome = raised ? Outcome.Raised : resumed ? Outcome.Resumed : Outcome.AlreadyEnough;
+                return new Result { outcome = outcome, bill = existing, bench = existingBench };
             }
 
             List<RecipeDef> recipes = RecipesMaking(item).Where(r => r.AvailableNow).ToList();
@@ -111,7 +121,7 @@ namespace Yuudong2Mod.SurgeryManager
             else
             {
                 created.repeatMode = BillRepeatModeDefOf.RepeatCount;
-                created.repeatCount = System.Math.Max(1, target - SurgeryPlanner.CountOnMap(map, item));
+                created.repeatCount = System.Math.Max(1, CraftsFor(recipe, item, target - SurgeryPlanner.CountOnMap(map, item)));
             }
             ((IBillGiver)bench).BillStack.AddBill(created);
             return new Result { outcome = Outcome.Created, bill = created, bench = bench };

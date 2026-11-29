@@ -7,7 +7,7 @@ using Verse.AI;
 namespace Yuudong2Mod
 {
     // 의류 정책 필터에 무기 분류를 더한다. 정책에서 뺀 무기는 정착민이 알아서 집지 않고, 들고 있으면 한가할 때 내려놓는다.
-    // 맨손인 정착민은 한가할 때 정책이 허용하는 무기를 찾아 든다.
+    // (맨손인 정착민이 정책이 허용하는 무기를 찾아 드는 것은 무기 2개 착용(WeaponPair.cs)의 AutoArmJob이 한다.)
     // 플레이어가 직접 장착시킨 무기는 의류의 강제 착용처럼 정책에서 빠져 있어도 그대로 둔다.
     public class GameComponent_PolicyWeapons : GameComponent
     {

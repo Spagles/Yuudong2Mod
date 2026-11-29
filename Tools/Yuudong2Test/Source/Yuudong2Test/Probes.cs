@@ -407,6 +407,8 @@ namespace Yuudong2Test
             bool above = !ApparelRepairUtility.NeedsRepair(pawn, target);
             target.HitPoints = Mathf.Max(1, target.MaxHitPoints / 2);
             Check(above && ApparelRepairUtility.NeedsRepair(pawn, target), $"{pawn.LabelShort}: {target.LabelShort} is left alone at 85% and needs repair at 50%");
+            // 테스트 틱 동안 이 정착민이 재료가 없어 한 번 미뤄 뒀을 수 있다. 미룬 것을 지우고 본다.
+            Traverse.Create(typeof(JobGiver_RepairApparel)).Field("nextTryTick").GetValue<Dictionary<int, int>>()?.Remove(pawn.thingIDNumber);
             Check(giver.GetPriority(pawn) > 0f, "job giver priority is above zero");
 
             Dictionary<ThingDef, int> need = new Dictionary<ThingDef, int>();
@@ -531,6 +533,8 @@ namespace Yuudong2Test
             Thing sidearm = ApparelRepairUtility.Items(pawn, RepairKind.Weapon).FirstOrDefault(t => t != weapon);
             int weaponHp = weapon.HitPoints;
             int sidearmHp = sidearm?.HitPoints ?? 0;
+            try
+            {
             weapon.HitPoints = Mathf.Max(1, weapon.MaxHitPoints / 2);
             if (sidearm != null)
             {
@@ -570,15 +574,28 @@ namespace Yuudong2Test
                     $"stowed weapon is back in the inventory as the sidearm: {sidearm.HitPoints}/{sidearm.MaxHitPoints}");
             }
             Check(comp.State == ApparelRepairState.Idle && comp.GetDirectlyHeldThings().Count == 0, "bench is empty again");
-
-            weapon.HitPoints = weaponHp;
-            if (sidearm != null)
-            {
-                sidearm.HitPoints = sidearmHp;
             }
-            if (tempBench != null && !tempBench.Destroyed)
+            finally
             {
-                tempBench.Destroy();
+                // 중간에 실패해도 무기를 돌려주고 작업대를 비운다.
+                if (comp.State != ApparelRepairState.Idle)
+                {
+                    comp.FinishRepair();
+                    comp.RetrieveFor(pawn);
+                }
+                if (comp.State != ApparelRepairState.Idle || comp.GetDirectlyHeldThings().Count > 0)
+                {
+                    comp.EjectContents(comp.parent.MapHeld);
+                }
+                weapon.HitPoints = weaponHp;
+                if (sidearm != null)
+                {
+                    sidearm.HitPoints = sidearmHp;
+                }
+                if (tempBench != null && !tempBench.Destroyed)
+                {
+                    tempBench.Destroy();
+                }
             }
             sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
         }
@@ -1500,13 +1517,13 @@ namespace Yuudong2Test
                 return;
             }
 
-            Map ground = Find.Maps.FirstOrDefault(m => m.IsPlayerHome && !InsultFactionUtility.InSpace(m));
+            Map ground = Find.Maps.FirstOrDefault(m => m.IsPlayerHome && !ShuttleTraderUtility.InSpace(m));
             if (ground != null)
             {
                 Check(Walking(ground, hostile)?.raidArrivalMode == PawnsArrivalModeDefOf.EdgeWalkIn, $"ground map {ground}: raid walks in from the edge");
             }
 
-            Map space = Find.Maps.FirstOrDefault(m => m.IsPlayerHome && InsultFactionUtility.InSpace(m));
+            Map space = Find.Maps.FirstOrDefault(m => m.IsPlayerHome && ShuttleTraderUtility.InSpace(m));
             if (space == null)
             {
                 sb.AppendLine("skipped space: no player map in space");
@@ -1523,6 +1540,7 @@ namespace Yuudong2Test
             }
 
             float pointsBefore = parms.points;
+            HashSet<Thing> thingsBefore = new HashSet<Thing>(space.listerThings.AllThings);
             // 바닐라는 위협 점수를 10000에서 자른다. 그보다 크면 누가 이 계산을 고쳤는지 남긴다.
             MethodInfo threatPoints = AccessTools.Method(typeof(StorytellerUtility), nameof(StorytellerUtility.DefaultThreatPointsNow));
             Patches threatPatches = Harmony.GetPatchInfo(threatPoints);
@@ -1549,6 +1567,14 @@ namespace Yuudong2Test
             sb.AppendLine($"info: after {ticks} ticks ({watch.ElapsedMilliseconds} ms, {tps:F0} TPS) {arrived.Count} raiders on the map");
             sb.AppendLine($"info: firing took {fireMs} ms, the {ticks} ticks after it {watch.ElapsedMilliseconds} ms");
 
+            // 습격이 가져온 것(아직 떨어지는 포드, 셔틀, 적)을 모두 지워 다음 검사가 같은 맵을 깨끗하게 쓰게 한다.
+            foreach (Thing t in space.listerThings.AllThings.Where(t => !thingsBefore.Contains(t) && (t is Skyfaller || t is Pawn || t.Faction == hostile)).ToList())
+            {
+                if (!t.Destroyed)
+                {
+                    t.Destroy();
+                }
+            }
             foreach (Pawn p in space.mapPawns.AllPawns.Where(p => !before.Contains(p) && p.Faction == hostile).ToList())
             {
                 if (!p.Destroyed)
@@ -1593,7 +1619,8 @@ namespace Yuudong2Test
             }
             int savedCaravan = ally.lastTraderRequestTick;
             int savedOrbital = ally.lastOrbitalTraderRequestTick;
-
+            try
+            {
             ally.lastTraderRequestTick = now - 70000;
             bool caravanOpen = !Make("RequestTraderOption").disabled;
             ally.lastTraderRequestTick = now - 50000;
@@ -1606,8 +1633,12 @@ namespace Yuudong2Test
             DiaOption orbitalWait = Make("RequestOrbitalTraderOption");
             Check(orbitalOpen && orbitalWait.disabled && ally.lastOrbitalTraderRequestTick == now - 200000, $"orbital trader can be called again after 3.75 days (3.8 days ago: open {orbitalOpen}; 3.3 days ago: {orbitalWait.disabledReason})");
 
-            ally.lastTraderRequestTick = savedCaravan;
-            ally.lastOrbitalTraderRequestTick = savedOrbital;
+            }
+            finally
+            {
+                ally.lastTraderRequestTick = savedCaravan;
+                ally.lastOrbitalTraderRequestTick = savedOrbital;
+            }
             sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
         }
 
@@ -2533,7 +2564,6 @@ namespace Yuudong2Test
             shelfDef.building.maxItemsInCell = 0;
             Thing steel = ThingMaker.MakeThing(ThingDefOf.Steel);
             steel.stackCount = 50;
-            Job previous = pawn.CurJob;
             int before = IngredientPlaceFixUtility.Interventions;
             try
             {
@@ -2679,7 +2709,7 @@ namespace Yuudong2Test
 
             GameComponent_ShuttleTraders comp = GameComponent_ShuttleTraders.Instance;
             int before = comp.visits.Count;
-            string result = ShuttleTraderUtility.StartVisit(map, new IncidentParms { target = map, forced = true });
+            ShuttleTraderUtility.StartVisit(map, new IncidentParms { target = map, forced = true }, out string result);
             sb.AppendLine("info: " + result);
             ShuttleTraderVisit visit = comp.visits.Count > before ? comp.visits[comp.visits.Count - 1] : null;
             Check(visit != null, "visit started");
@@ -2766,6 +2796,11 @@ namespace Yuudong2Test
             }
             bool slow = Yuudong2Mod.Yuudong2Mod.AppliedFeatures.Contains(Features.ShelfNoSlowdown);
             bool all = Yuudong2Mod.Yuudong2Mod.AppliedFeatures.Contains(Features.ShelfAcceptAll);
+            if (!slow && !all)
+            {
+                sb.AppendLine("skipped: features not applied");
+                return;
+            }
             ThingDef chunk = DefDatabase<ThingDef>.GetNamedSilentFail("ChunkGranite");
             void Expect(string defName, bool walkable, bool acceptsChunk)
             {

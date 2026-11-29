@@ -22,13 +22,15 @@ namespace Yuudong2Mod
     // 짐 동물과 판매용 동물은 진공에서 살 수 없어 데려오지 않는다. 사람은 바닐라가 진공복을 입혀 보낸다.
     public static class ShuttleTraderUtility
     {
-        public const float CargoCapacity = 40000f;
         public const int MinIntervalDays = 4;
         public const int MaxIntervalDays = 8;
 
         public static ThingDef CargoShuttleDef => DefDatabase<ThingDef>.GetNamedSilentFail("Yuudong2_CargoShuttle");
 
         public static TransportShipDef CargoShipDef => DefDatabase<TransportShipDef>.GetNamedSilentFail("Yuudong2_Ship_CargoShuttle");
+
+        // 화물선 한 대가 싣는 무게: 화물선 정의(Defs/ShuttleTraders.xml)의 massCapacity.
+        public static float CargoCapacity => CargoShuttleDef?.GetCompProperties<CompProperties_Transporter>()?.massCapacity ?? 40000f;
 
         public static bool Active => Yuudong2Mod.AppliedFeatures.Contains(Features.ShuttleTraders) && ModsConfig.RoyaltyActive && ModsConfig.OdysseyActive
             && CargoShipDef != null && TransportShipDefOf.Ship_Shuttle != null;
@@ -46,7 +48,15 @@ namespace Yuudong2Mod
         public static bool CanSendShuttleTrader(Faction f)
         {
             return f != null && !f.IsPlayer && !f.defeated && !f.temporary && !f.Hidden && !f.HostileTo(Faction.OfPlayer)
-                && f.def.humanlikeFaction && f.def.techLevel >= TechLevel.Industrial && !f.def.caravanTraderKinds.NullOrEmpty();
+                && f.def.humanlikeFaction && f.def.techLevel >= TechLevel.Industrial && !f.def.caravanTraderKinds.NullOrEmpty()
+                && f.def.pawnGroupMakers != null && f.def.pawnGroupMakers.Any(m => m.kindDef == PawnGroupKindDefOf.Trader);
+        }
+
+        // 다른 상단이 와 있거나 맵에 적이 있으면 지금은 보내지 않는다.
+        public static bool CanVisitNow(Map map)
+        {
+            GameComponent_ShuttleTraders comp = GameComponent_ShuttleTraders.Instance;
+            return (comp == null || !comp.visits.Any(v => v.map == map)) && !GenHostility.AnyHostileActiveThreatToPlayer(map, countDormantPawnsAsHostile: true);
         }
 
         private static readonly MethodInfo TraderKindCommonality = AccessTools.Method(typeof(IncidentWorker_TraderCaravanArrival), "TraderKindCommonality");
@@ -124,11 +134,13 @@ namespace Yuudong2Mod
             return false;
         }
 
-        public static string StartVisit(Map map, IncidentParms parms)
+        // 왕복선 상단을 보낸다. report에는 개발 모드 로그와 게임 테스트용 설명이 들어간다.
+        public static bool StartVisit(Map map, IncidentParms parms, out string report)
         {
             if (!TryResolve(parms, map))
             {
-                return "no faction can send a shuttle trader";
+                report = "no faction can send a shuttle trader";
+                return false;
             }
             // 바닐라 상단 무리는 그 타일 생물군계에 짐 동물이 살 수 없으면 만들어지지 않는다(우주는 늘 그렇다). 타일 없이 만들고, 짐 동물은 아래에서 뺀다.
             PawnGroupMakerParms groupParms = IncidentParmsUtility.GetDefaultPawnGroupMakerParms(PawnGroupKindDefOf.Trader, parms, true);
@@ -163,8 +175,9 @@ namespace Yuudong2Mod
                 {
                     Find.WorldPawns.PassToWorld(pawn, PawnDiscardDecideMode.Discard);
                 }
-                return $"no trader generated: {parms.faction?.Name} {parms.traderKind?.defName} {parms.points:F0} points, generated {generated.Count}: "
+                report = $"no trader generated: {parms.faction?.Name} {parms.traderKind?.defName} {parms.points:F0} points, generated {generated.Count}: "
                     + string.Join(", ", generated.Select(p => $"{p.kindDef.defName} {p.GetTraderCaravanRole()} trader {p.TraderKind?.defName ?? "-"}"));
+                return false;
             }
             // 짐 동물이 없으면 바닐라는 상품을 상인 소지품에 넣는다. 그것도 화물선으로 옮긴다(상인이 직접 쓰는 물건은 남긴다).
             foreach (Thing thing in trader.inventory.innerContainer.ToList())
@@ -230,7 +243,8 @@ namespace Yuudong2Mod
                 visit.cargoShips.Add(cargo);
             }
             GameComponent_ShuttleTraders.Instance?.visits.Add(visit);
-            return $"shuttle trader {parms.traderKind.label} from {parms.faction.Name}: {passengers.Count} passengers, {goods.Count} stacks {mass:F0} kg in {cargoSpots.Count} cargo ship(s) (wanted {wanted}), {inPassengerShip.Count} stacks in the passenger shuttle";
+            report = $"shuttle trader {parms.traderKind.label} from {parms.faction.Name}: {passengers.Count} passengers, {goods.Count} stacks {mass:F0} kg in {cargoSpots.Count} cargo ship(s) (wanted {wanted}), {inPassengerShip.Count} stacks in the passenger shuttle";
+            return true;
         }
 
         public const float NeededVacuumResistance = 0.9f;
@@ -288,17 +302,7 @@ namespace Yuudong2Mod
         // 이 상인의 상품을 실은 배(화물선, 화물선이 못 내렸을 때는 왕복선).
         public static IEnumerable<ThingOwner> CargoHolds(Pawn trader)
         {
-            if (trader.GetLord()?.LordJob is LordJob_ShuttleTrade job)
-            {
-                foreach (Thing ship in job.Ships)
-                {
-                    CompTransporter transporter = ship?.TryGetComp<CompTransporter>();
-                    if (transporter != null && !ship.Destroyed)
-                    {
-                        yield return transporter.innerContainer;
-                    }
-                }
-            }
+            return trader.GetLord()?.LordJob is LordJob_ShuttleTrade job ? job.Holds() : Enumerable.Empty<ThingOwner>();
         }
 
         public static float SeasonalTempForRequest(MapTemperature temperature)
@@ -321,6 +325,9 @@ namespace Yuudong2Mod
         public int startTick;
         public int lordTick = -1;
 
+        // 떠나기 시작했다. 아직 내려오는 중인 배가 있으면 내릴 때까지 기다렸다가 함께 보낸다.
+        public bool departing;
+
         // 화물선 먼저: 판 물건은 첫 배에 실린다.
         public IEnumerable<TransportShip> AllShips => cargoShips.Append(passengerShip).Where(s => s != null);
 
@@ -334,6 +341,7 @@ namespace Yuudong2Mod
             Scribe_References.Look(ref lord, "lord");
             Scribe_Values.Look(ref startTick, "startTick");
             Scribe_Values.Look(ref lordTick, "lordTick", -1);
+            Scribe_Values.Look(ref departing, "departing", false);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 cargoShips ??= new List<TransportShip>();
@@ -380,6 +388,10 @@ namespace Yuudong2Mod
             {
                 return;
             }
+            if (now % GenDate.TicksPerDay == 0)
+            {
+                nextVisitTick.RemoveAll(e => !Find.Maps.Any(m => m.uniqueID == e.Key));
+            }
             foreach (Map map in Find.Maps)
             {
                 if (!ShuttleTraderUtility.Applies(map))
@@ -391,16 +403,20 @@ namespace Yuudong2Mod
                     nextVisitTick[map.uniqueID] = now + RandomInterval();
                     continue;
                 }
-                if (now < due || visits.Any(v => v.map == map))
+                if (now < due)
                 {
                     continue;
                 }
+                if (!ShuttleTraderUtility.CanVisitNow(map))
+                {
+                    nextVisitTick[map.uniqueID] = now + GenDate.TicksPerHour;
+                    continue;
+                }
                 nextVisitTick[map.uniqueID] = now + RandomInterval();
-                IncidentParms parms = new IncidentParms { target = map, forced = true };
-                string result = ShuttleTraderUtility.StartVisit(map, parms);
+                ShuttleTraderUtility.StartVisit(map, new IncidentParms { target = map, forced = true }, out string report);
                 if (Prefs.DevMode)
                 {
-                    Log.Message("[Yuudong2Mod] " + result);
+                    Log.Message("[Yuudong2Mod] " + report);
                 }
             }
         }
@@ -413,10 +429,13 @@ namespace Yuudong2Mod
         // true면 끝난 방문이다.
         private bool Update(ShuttleTraderVisit visit, int now)
         {
+            if (visit.departing)
+            {
+                return Depart(visit);
+            }
             if (visit.map == null || !Find.Maps.Contains(visit.map) || visit.passengerShip == null || visit.passengerShip.Disposed)
             {
-                Depart(visit);
-                return true;
+                return Finish(visit);
             }
             if (visit.lord == null)
             {
@@ -426,16 +445,14 @@ namespace Yuudong2Mod
                 {
                     if (now - visit.startTick > GenDate.TicksPerDay)
                     {
-                        Depart(visit);
-                        return true;
+                        return Finish(visit);
                     }
                     return false;
                 }
                 Pawn trader = alive.FirstOrDefault(p => p.TraderKind != null);
                 if (trader == null)
                 {
-                    Depart(visit);
-                    return true;
+                    return Finish(visit);
                 }
                 if (!ArrivalSpotUtility.TryFindCaravanChillSpot(shuttle.Position, visit.map, trader, out IntVec3 chill, c => alive.All(p => p.CanReach(c, PathEndMode.OnCell, Danger.Deadly))))
                 {
@@ -459,17 +476,31 @@ namespace Yuudong2Mod
             bool tooLong = visit.lordTick >= 0 && now - visit.lordTick > MaxStayTicks;
             if (lordGone || allAboard || tooLong)
             {
-                Depart(visit);
-                return true;
+                return Finish(visit);
             }
             return false;
         }
 
-        public static void Depart(ShuttleTraderVisit visit)
+        // 방문을 끝낸다: 배에 타지 못하고 맵에 남은 상단원(왕복선이 부서졌거나 너무 오래 머문 경우)은 맵을 떠난 것으로 치우고, 배를 모두 보낸다.
+        public static bool Finish(ShuttleTraderVisit visit)
         {
+            visit.departing = true;
+            IEnumerable<Pawn> stranded = visit.passengers.Concat(visit.lord?.ownedPawns ?? Enumerable.Empty<Pawn>()).Distinct()
+                .Where(p => p.Spawned && !p.Dead && p.Map == visit.map).ToList();
+            foreach (Pawn pawn in stranded)
+            {
+                pawn.ExitMap(false, Rot4.Invalid);
+            }
+            return Depart(visit);
+        }
+
+        // 내린 배는 모두 떠나게 한다. 아직 내려오는 중인 배가 있으면 false를 돌려주고 다음에 다시 본다.
+        public static bool Depart(ShuttleTraderVisit visit)
+        {
+            bool done = true;
             foreach (TransportShip ship in visit.AllShips)
             {
-                if (ship.Disposed)
+                if (ship.Disposed || ship.curJob is ShipJob_FlyAway)
                 {
                     continue;
                 }
@@ -479,7 +510,12 @@ namespace Yuudong2Mod
                     fly.dropMode = TransportShipDropMode.None;
                     ship.ForceJob(fly);
                 }
+                else if (ship.curJob is ShipJob_Arrive)
+                {
+                    done = false;
+                }
             }
+            return done;
         }
 
         public override void ExposeData()
@@ -498,6 +534,7 @@ namespace Yuudong2Mod
     // 바닐라의 "상단과 거래 중인 무리" 판정을 그대로 받도록 LordJob_TradeWithColony를 잇는다.
     public class LordJob_ShuttleTrade : LordJob_TradeWithColony
     {
+        // 부모의 faction·chillSpot은 private이라 여기서도 따로 들고 따로 저장한다.
         private Faction faction;
         private IntVec3 chillSpot;
         private Thing shuttle;
@@ -517,7 +554,39 @@ namespace Yuudong2Mod
 
         public IEnumerable<Thing> Ships => ships ?? Enumerable.Empty<Thing>();
 
-        public bool Leaving => lord?.CurLordToil is LordToil_EnterShuttleOrLeave;
+        // 상품을 실은 배의 칸(화물선 먼저, 화물선이 못 내렸을 때는 왕복선).
+        public IEnumerable<ThingOwner> Holds()
+        {
+            if (ships == null)
+            {
+                yield break;
+            }
+            for (int i = 0; i < ships.Count; i++)
+            {
+                Thing ship = ships[i];
+                CompTransporter transporter = ship == null || ship.Destroyed ? null : ship.TryGetComp<CompTransporter>();
+                if (transporter != null)
+                {
+                    yield return transporter.innerContainer;
+                }
+            }
+        }
+
+        public IEnumerable<Thing> Goods()
+        {
+            foreach (ThingOwner hold in Holds())
+            {
+                for (int i = 0; i < hold.Count; i++)
+                {
+                    if (!(hold[i] is Pawn))
+                    {
+                        yield return hold[i];
+                    }
+                }
+            }
+        }
+
+        public bool Leaving => lord?.CurLordToil is LordToil_EnterShuttleOrLeave || lord?.CurLordToil is LordToil_ExitMap;
 
         public override StateGraph CreateGraph()
         {
@@ -529,7 +598,10 @@ namespace Yuudong2Mod
             graph.AddToil(defend);
             LordToil chill = DefendToil(chillSpot);
             graph.AddToil(chill);
-            LordToil_EnterShuttleOrLeave leave = new LordToil_EnterShuttleOrLeave(shuttle, LocomotionUrgency.Walk);
+            // 불러온 뒤 왕복선이 없어졌으면(부서짐) 배에 탈 수 없으니 맵을 떠나려 한다. 방문 관리가 곧 정리한다.
+            LordToil leave = shuttle != null && !shuttle.Destroyed
+                ? new LordToil_EnterShuttleOrLeave(shuttle, LocomotionUrgency.Walk)
+                : (LordToil)new LordToil_ExitMap(LocomotionUrgency.Walk);
             graph.AddToil(leave);
 
             Transition harmed = new Transition(travel, defend);
@@ -619,10 +691,10 @@ namespace Yuudong2Mod
 
         private static void Postfix(Pawn_TraderTracker __instance, ref IEnumerable<Thing> __result)
         {
-            Pawn pawn = PawnRef(__instance);
-            if (pawn?.GetLord()?.LordJob is LordJob_ShuttleTrade)
+            // 거래하러 걸어가는 동안 매 틱 불리므로 복사하지 않고 이어 붙이기만 한다.
+            if (PawnRef(__instance)?.GetLord()?.LordJob is LordJob_ShuttleTrade job)
             {
-                __result = __result.Concat(ShuttleTraderUtility.CargoHolds(pawn).SelectMany(h => h).Where(t => !(t is Pawn)).ToList());
+                __result = __result.Concat(job.Goods());
             }
         }
     }
@@ -691,11 +763,17 @@ namespace Yuudong2Mod
             {
                 return true;
             }
-            string result = ShuttleTraderUtility.StartVisit(map, parms);
-            __result = result.StartsWith("shuttle trader");
+            // 다른 상단이 와 있거나 적이 있으면 한 시간 뒤로 미룬다(요청한 상단을 잃지 않게).
+            if (!ShuttleTraderUtility.CanVisitNow(map))
+            {
+                Find.Storyteller.incidentQueue.Add(IncidentDefOf.TraderCaravanArrival, Find.TickManager.TicksGame + GenDate.TicksPerHour, parms);
+                __result = true;
+                return false;
+            }
+            __result = ShuttleTraderUtility.StartVisit(map, parms, out string report);
             if (Prefs.DevMode)
             {
-                Log.Message("[Yuudong2Mod] " + result);
+                Log.Message("[Yuudong2Mod] " + report);
             }
             return false;
         }

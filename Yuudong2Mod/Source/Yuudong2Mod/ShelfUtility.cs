@@ -11,7 +11,7 @@ namespace Yuudong2Mod
     {
         public const string ShelfGroupTag = "Shelf";
 
-        private const string AdaptiveStorageClass = "AdaptiveStorage.ThingClass";
+        private static readonly System.Type AdaptiveStorageClass = HarmonyLib.AccessTools.TypeByName("AdaptiveStorage.ThingClass");
 
         // 우리 모드의 Gloomy 선반. 선반 태그가 없어 따로 적는다.
         private static readonly HashSet<string> GloomyShelves = new HashSet<string> { "GL_Shelf", "GL_Small_Shelf" };
@@ -25,7 +25,7 @@ namespace Yuudong2Mod
 
         public static bool IsAdaptiveStorage(ThingDef def)
         {
-            return def.thingClass?.FullName == AdaptiveStorageClass;
+            return AdaptiveStorageClass != null && def.thingClass != null && AdaptiveStorageClass.IsAssignableFrom(def.thingClass);
         }
 
         private static bool IsStorage(ThingDef def)

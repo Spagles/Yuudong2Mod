@@ -726,6 +726,7 @@
   <Yuudong2.Surgery.MaterialTip>{0}: 맵에 {1}개, 계획을 채우려면 {2}개 필요. 모자라면 누를 때 만드는 작업대에 "목표 개수까지" 지시서를 넣습니다. 그 물건을 만드는 지시서가 이미 있으면 새로 만들지 않고 목표만 올립니다. 오른쪽 클릭하면 작업대로 이동합니다.</Yuudong2.Surgery.MaterialTip>
   <Yuudong2.Surgery.CraftCreated>{1}에 {0} 제작 지시서를 넣었습니다: {2}개가 될 때까지 만듭니다.</Yuudong2.Surgery.CraftCreated>
   <Yuudong2.Surgery.CraftRaised>{1}의 {0} 지시서를 다시 켜고 목표를 {2}개로 맞췄습니다.</Yuudong2.Surgery.CraftRaised>
+  <Yuudong2.Surgery.CraftResumed>{1}의 {0} 지시서가 멈춰 있어 다시 켰습니다. 목표는 이미 충분합니다.</Yuudong2.Surgery.CraftResumed>
   <Yuudong2.Surgery.CraftExists>{1}에 이미 {0} 지시서가 있고 목표도 충분합니다.</Yuudong2.Surgery.CraftExists>
   <Yuudong2.Surgery.CraftNoRecipe>{0}을(를) 만들 수 있는 레시피가 없습니다. 연구가 더 필요할 수 있습니다.</Yuudong2.Surgery.CraftNoRecipe>
   <Yuudong2.Surgery.NoBench>{0}을(를) 만드는 작업대가 맵에 없습니다.</Yuudong2.Surgery.NoBench>

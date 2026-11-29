@@ -1,5 +1,5 @@
+using System.Collections.Generic;
 using RimWorld;
-using Verse;
 
 namespace Yuudong2Mod
 {
@@ -9,7 +9,7 @@ namespace Yuudong2Mod
         // 나중에 규칙을 붙이면 그 표시를 풀어야 규칙이 반영된다.
         public static void Add(StatDef stat, StatPart part)
         {
-            stat.parts = stat.parts ?? new System.Collections.Generic.List<StatPart>();
+            stat.parts = stat.parts ?? new List<StatPart>();
             if (stat.parts.Exists(p => p.GetType() == part.GetType()))
             {
                 return;

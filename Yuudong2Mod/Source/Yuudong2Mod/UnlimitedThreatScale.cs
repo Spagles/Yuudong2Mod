@@ -12,7 +12,7 @@ namespace Yuudong2Mod
     // - 사용자 지정 난이도의 위협 배율을 슬라이더(최대 500%) 대신 숫자로 원하는 만큼 넣는다.
     // - 바닐라는 기본 위협 점수를 10000에서 자른다. 그 상한을 바꾸거나 없앤다.
     // - 바닐라는 재산이 위협 점수에 더해지는 곡선을 재산 100만에서 멈춘다. 그 뒤로도 마지막 기울기대로 계속 늘게 한다.
-    // - 습격 무리 구성(PawnGroupMaker)의 최대 점수 제한을 무시한다.
+    // - 무리 구성(PawnGroupMaker: 습격, 상단, 방문객, 정착지 수비대 모두)의 최대 점수 제한을 무시한다.
     public static class UnlimitedThreatScaleUtility
     {
         public const int MinThreatPointsCap = 35;
@@ -42,20 +42,23 @@ namespace Yuudong2Mod
             return 0f;
         }
 
-        public static void DrawThreatScale(Listing_Standard listing, ref float value)
+        // 입력 중인 글자. 프레임마다 값에서 다시 만들면 지우고 새로 칠 수 없어 따로 들고 있는다.
+        private static string scaleBuffer;
+        private static string capBuffer;
+
+        // forceCustom: 모드 설정 창에서 바꿀 때. 사용자 지정 난이도가 아니면 바꾼 배율이 저장되지 않으므로 사용자 지정으로 바꾼다.
+        public static void DrawThreatScale(Listing_Standard listing, ref float value, bool forceCustom)
         {
             int percent = (int)GenMath.RoundTo(value * 100f, 1f);
             listing.Label("Difficulty_ThreatScale_Label".Translate() + ": " + value.ToStringByStyle(ToStringStyle.PercentZero, ToStringNumberSense.Absolute), -1f, "Difficulty_ThreatScale_Info".Translate());
-            string buffer = percent.ToString();
             int before = percent;
-            listing.IntEntry(ref percent, ref buffer, 10);
+            listing.IntEntry(ref percent, ref scaleBuffer, 10);
             if (percent != before)
             {
                 value = GenMath.RoundTo(Mathf.Max(0, percent) / 100f, 0.01f);
-                // 사용자 지정 난이도가 아니면 바꾼 배율이 저장되지 않는다.
-                if (Find.Storyteller != null)
+                if (forceCustom && Find.Storyteller != null)
                 {
-                    Find.Storyteller.difficultyDef = DefDatabase<DifficultyDef>.GetNamed("Custom");
+                    Find.Storyteller.difficultyDef = DefDatabase<DifficultyDef>.AllDefsListForReading.FirstOrDefault(d => d.isCustom) ?? Find.Storyteller.difficultyDef;
                 }
             }
         }
@@ -66,7 +69,7 @@ namespace Yuudong2Mod
             listing.Begin(rect);
             if (Current.ProgramState == ProgramState.Playing && Find.Storyteller?.difficulty != null)
             {
-                DrawThreatScale(listing, ref Find.Storyteller.difficulty.threatScale);
+                DrawThreatScale(listing, ref Find.Storyteller.difficulty.threatScale, forceCustom: true);
             }
             else
             {
@@ -76,8 +79,7 @@ namespace Yuudong2Mod
             if (!s.uncapThreatPoints)
             {
                 listing.Label("Yuudong2.UnlimitedThreatScale.Cap".Translate());
-                string buffer = s.threatPointsCap.ToString();
-                listing.IntEntry(ref s.threatPointsCap, ref buffer, 100);
+                listing.IntEntry(ref s.threatPointsCap, ref capBuffer, 100);
                 s.threatPointsCap = Mathf.Max(MinThreatPointsCap, s.threatPointsCap);
             }
             listing.CheckboxLabeled("Yuudong2.UnlimitedThreatScale.UncapWealth".Translate(), ref s.uncapWealthCurves, "Yuudong2.UnlimitedThreatScale.UncapWealth.Desc".Translate());
@@ -157,6 +159,10 @@ namespace Yuudong2Mod
                 }
                 yield return instruction;
             }
+            if (!done)
+            {
+                Log.Error("[Yuudong2Mod] 위협 배율 무제한: 무리 구성(PawnGroupMaker.CanGenerateFrom)에서 최대 점수 비교를 찾지 못했습니다. 게임이 바뀌었는지 확인하세요.");
+            }
         }
     }
 
@@ -173,7 +179,7 @@ namespace Yuudong2Mod
             {
                 return true;
             }
-            UnlimitedThreatScaleUtility.DrawThreatScale(listing, ref value);
+            UnlimitedThreatScaleUtility.DrawThreatScale(listing, ref value, forceCustom: false);
             return false;
         }
     }

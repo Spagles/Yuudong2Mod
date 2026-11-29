@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using RimWorld;
-using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 
@@ -14,7 +13,10 @@ namespace Yuudong2Mod
     {
         public const int MaxStepPercent = 50;
 
-        public static bool Active => Yuudong2Mod.AppliedFeatures.Contains(Features.QualityDurability);
+        // 적용된 기능은 시작할 때 정해진다. 최대 내구도를 계산할 때마다 불리므로 한 번만 찾는다.
+        private static bool? active;
+
+        public static bool Active => active ??= Yuudong2Mod.AppliedFeatures.Contains(Features.QualityDurability);
 
         // 지금 적용되어야 하는 한 단계당 비율(%). 기능이 꺼져 있으면 0이다.
         public static int EffectiveStep => Active ? Mathf.Clamp(Yuudong2Settings.Current.qualityDurabilityStep, 0, MaxStepPercent) : 0;
@@ -29,15 +31,19 @@ namespace Yuudong2Mod
             StatPartUtility.Add(StatDefOf.MaxHitPoints, new StatPart_QualityDurability());
         }
 
+        // 최대 내구도는 200이 넘으면 5 단위로 반올림된다. 가득 찼던 물건은 비율 계산의 반올림 때문에 조금 모자라게 되지 않도록 새 최대값으로 채운다.
+        private const int FullTolerance = 3;
+
         public static void Rescale(Thing thing, float oldFactor, float newFactor)
         {
             if (!thing.def.useHitPoints || Mathf.Approximately(oldFactor, newFactor))
             {
                 return;
             }
-            // 최대 내구도는 200이 넘으면 5 단위로 반올림되므로, 비율로 맞춘 값이 새 최대값을 살짝 넘을 수 있다.
-            int max = Mathf.RoundToInt(thing.GetStatValue(StatDefOf.MaxHitPoints));
-            thing.HitPoints = Mathf.Clamp(Mathf.RoundToInt(thing.HitPoints * newFactor / oldFactor), 1, Mathf.Max(1, max));
+            int max = Mathf.Max(1, Mathf.RoundToInt(thing.GetStatValue(StatDefOf.MaxHitPoints)));
+            int oldMax = Mathf.RoundToInt(max * oldFactor / newFactor);
+            bool wasFull = thing.HitPoints >= oldMax - FullTolerance;
+            thing.HitPoints = wasFull ? max : Mathf.Clamp(Mathf.RoundToInt(thing.HitPoints * newFactor / oldFactor), 1, max);
         }
 
         // 비율을 바꾸거나 기능을 켜고 끈 뒤, 품질 있는 모든 물건의 남은 내구도를 새 최대값에 맞춘다.
@@ -47,7 +53,8 @@ namespace Yuudong2Mod
             List<Thing> things = new List<Thing>();
             void Visit(IThingHolder holder)
             {
-                ThingOwnerUtility.GetAllThingsRecursively(holder, things, false);
+                // 포장된 가구 속 물건도 고친다(allowUnreal).
+                ThingOwnerUtility.GetAllThingsRecursively(holder, things, true);
                 foreach (Thing thing in things)
                 {
                     if (seen.Add(thing) && thing.TryGetQuality(out QualityCategory quality))
@@ -83,9 +90,10 @@ namespace Yuudong2Mod
 
     public class StatPart_QualityDurability : StatPart
     {
+        // 포장(MinifiedThing)은 속 물건의 품질을 알려 주지만 포장 자체의 내구도는 품질과 상관없다.
         public override void TransformValue(StatRequest req, ref float val)
         {
-            if (req.HasThing && req.Thing.TryGetQuality(out QualityCategory quality))
+            if (req.HasThing && !(req.Thing is MinifiedThing) && req.Thing.TryGetQuality(out QualityCategory quality))
             {
                 val *= QualityDurabilityUtility.Factor(quality, QualityDurabilityUtility.EffectiveStep);
             }
@@ -93,7 +101,7 @@ namespace Yuudong2Mod
 
         public override string ExplanationPart(StatRequest req)
         {
-            if (req.HasThing && req.Thing.TryGetQuality(out QualityCategory quality))
+            if (req.HasThing && !(req.Thing is MinifiedThing) && req.Thing.TryGetQuality(out QualityCategory quality))
             {
                 float factor = QualityDurabilityUtility.Factor(quality, QualityDurabilityUtility.EffectiveStep);
                 if (!Mathf.Approximately(factor, 1f))
@@ -108,8 +116,6 @@ namespace Yuudong2Mod
     // 맞춰 둔 비율을 저장해 두고, 설정이 바뀌었거나 기능을 켜고 끈 채로 불러오면 남은 내구도를 다시 맞춘다. 기능이 꺼져 있어도 돌아서 되돌린다.
     public class GameComponent_QualityDurability : GameComponent
     {
-        private const int CheckInterval = 250;
-
         private int appliedStep;
 
         public GameComponent_QualityDurability(Game game)
@@ -126,12 +132,10 @@ namespace Yuudong2Mod
             appliedStep = QualityDurabilityUtility.EffectiveStep;
         }
 
+        // 설정을 바꾸면 최대 내구도는 곧바로 바뀌므로, 그 사이에 만든 물건이 두 번 곱해지지 않게 매 틱 맞춘다(정수 비교뿐이다).
         public override void GameComponentTick()
         {
-            if (Find.TickManager.TicksGame % CheckInterval == 0)
-            {
-                Sync();
-            }
+            Sync();
         }
 
         public void Sync()
@@ -150,7 +154,7 @@ namespace Yuudong2Mod
         }
     }
 
-    // 물건은 품질이 정해지기 전에(가장 낮은 품질로) 내구도가 가득 찬다. 품질이 정해지거나 바뀌면 남은 내구도를 새 최대값 비율에 맞춘다.
+    // 물건은 만들어질 때 품질이 정해지기 전(배율 1)의 최대값으로 내구도가 가득 찬다. 품질이 정해지거나 바뀌면 남은 내구도를 새 최대값 비율에 맞춘다.
     [HarmonyPatchCategory(Features.QualityDurability)]
     [HarmonyPatch(typeof(CompQuality), nameof(CompQuality.SetQuality))]
     internal static class CompQuality_SetQuality_QualityDurability_Patch

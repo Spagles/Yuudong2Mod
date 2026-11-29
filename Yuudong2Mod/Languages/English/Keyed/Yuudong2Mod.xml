@@ -726,6 +726,7 @@ On automatic, the melee weapon is drawn when an enemy is adjacent and the ranged
   <Yuudong2.Surgery.MaterialTip>{0}: {1} on the map, {2} needed for the plans. If short, clicking adds a "do until you have" bill at a workbench that makes it. If a bill for it already exists, no new bill is made; its target is raised instead. Right-click to go to the workbench.</Yuudong2.Surgery.MaterialTip>
   <Yuudong2.Surgery.CraftCreated>Added a {0} bill at {1}: makes them until there are {2}.</Yuudong2.Surgery.CraftCreated>
   <Yuudong2.Surgery.CraftRaised>Resumed the {0} bill at {1} and set its target to {2}.</Yuudong2.Surgery.CraftRaised>
+  <Yuudong2.Surgery.CraftResumed>The {0} bill at {1} was paused, so it was resumed. Its target is already high enough.</Yuudong2.Surgery.CraftResumed>
   <Yuudong2.Surgery.CraftExists>{1} already has a {0} bill with a high enough target.</Yuudong2.Surgery.CraftExists>
   <Yuudong2.Surgery.CraftNoRecipe>No recipe can make {0}. More research may be needed.</Yuudong2.Surgery.CraftNoRecipe>
   <Yuudong2.Surgery.NoBench>No workbench on this map makes {0}.</Yuudong2.Surgery.NoBench>

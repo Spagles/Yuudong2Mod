@@ -423,6 +423,9 @@ namespace Yuudong2Mod.SurgeryManager
                 case SurgeryCrafting.Outcome.Raised:
                     Messages.Message("Yuudong2.Surgery.CraftRaised".Translate(item.LabelCap, bench, target), result.bench, MessageTypeDefOf.TaskCompletion, historical: false);
                     break;
+                case SurgeryCrafting.Outcome.Resumed:
+                    Messages.Message("Yuudong2.Surgery.CraftResumed".Translate(item.LabelCap, bench), result.bench, MessageTypeDefOf.TaskCompletion, historical: false);
+                    break;
                 case SurgeryCrafting.Outcome.AlreadyEnough:
                     Messages.Message("Yuudong2.Surgery.CraftExists".Translate(item.LabelCap, bench), result.bench, MessageTypeDefOf.RejectInput, historical: false);
                     break;

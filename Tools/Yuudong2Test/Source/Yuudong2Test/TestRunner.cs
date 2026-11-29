@@ -34,14 +34,18 @@ namespace Yuudong2Test
         }
 
         // -y2probes=insult-raid,quality-durability: 이름(공백은 -)이 맞는 검사만 돈다. 없으면 모두 돈다.
-        public static HashSet<string> OnlyProbes => GenCommandLine.TryGetCommandLineArg("y2probes", out string value) && !value.NullOrEmpty()
+        public static readonly HashSet<string> OnlyProbes = GenCommandLine.TryGetCommandLineArg("y2probes", out string value) && !value.NullOrEmpty()
             ? new HashSet<string>(value.Split(',').Select(s => s.Trim().ToLowerInvariant()).Where(s => s.Length > 0))
             : null;
 
+        public static string ProbeKey(string name)
+        {
+            return name.Replace(' ', '-').ToLowerInvariant();
+        }
+
         public static bool ProbeSelected(string name)
         {
-            HashSet<string> only = OnlyProbes;
-            return only == null || only.Contains(name.Replace(' ', '-').ToLowerInvariant());
+            return OnlyProbes == null || OnlyProbes.Contains(ProbeKey(name));
         }
 
         public static int TicksToRun => GenCommandLine.TryGetCommandLineArg("y2ticks", out string value) && int.TryParse(value, out int n) ? n : 5000;
@@ -114,7 +118,7 @@ namespace Yuudong2Test
                 {
                     cutsceneStarted = true;
                     cutsceneDeadline = UnityEngine.Time.realtimeSinceStartup + 90f;
-                    if (Probes.BeginGravshipCutscene())
+                    if (TestRunner.ProbeSelected("enemy gravship") && Probes.BeginGravshipCutscene())
                     {
                         return;
                     }
@@ -147,6 +151,11 @@ namespace Yuudong2Test
             Section(sb, "load errors", TestRunner.LoadErrors);
             Section(sb, "errors while ticking", TestRunner.TickErrors);
             Section(sb, "warnings while ticking", TestRunner.TickWarnings);
+            // 잘못 적은 검사 이름은 아무것도 돌지 않아 깨끗한 보고서처럼 보이므로 실패로 적는다.
+            foreach (string unknown in TestRunner.OnlyProbes?.Where(k => !Probes.All.Any(p => TestRunner.ProbeKey(p.Item1) == k)) ?? Enumerable.Empty<string>())
+            {
+                sb.AppendLine($"FAIL: unknown probe {unknown}");
+            }
             foreach ((string name, Action<StringBuilder> probe) in Probes.All)
             {
                 if (!TestRunner.ProbeSelected(name))

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;
@@ -52,8 +51,6 @@ namespace Yuudong2Mod
         private static readonly RepairKind[] Kinds = { RepairKind.Apparel, RepairKind.Weapon };
 
         public static readonly List<ThingDef> BenchDefs = new List<ThingDef>();
-
-        private static readonly List<ThingDefCountClass> tmpCost = new List<ThingDefCountClass>();
 
         private static readonly List<Thing> tmpCandidates = new List<Thing>();
 
@@ -186,7 +183,7 @@ namespace Yuudong2Mod
             return Mathf.Max(workToMake, 1000f) * (1f - HitPointsFraction(item));
         }
 
-        // 벗거나 내려놓고 다시 입거나 드는 시간. 무기는 착용 시간 능력치가 없어 최소 시간이 걸린다.
+        // 벗거나 내려놓고 다시 입거나 드는 시간: 착용 시간 능력치(무기는 기본값 1초).
         public static int EquipTicks(Thing item)
         {
             return Mathf.Max(30, Mathf.RoundToInt(item.GetStatValue(StatDefOf.EquipDelay) * GenTicks.TicksPerRealSecond));
@@ -234,11 +231,11 @@ namespace Yuudong2Mod
             {
                 return false;
             }
-            tmpCost.Clear();
-            tmpCost.AddRange(item.def.CostListAdjusted(item.Stuff, errorOnNullStuff: false));
-            for (int i = 0; i < tmpCost.Count; i++)
+            // 바닐라가 재질별로 캐시해 둔 목록이라 그대로 읽는다.
+            List<ThingDefCountClass> cost = item.def.CostListAdjusted(item.Stuff, errorOnNullStuff: false);
+            for (int i = 0; i < cost.Count; i++)
             {
-                if (tmpCost[i].thingDef != null && tmpCost[i].count > 0 && !IsExcludedMaterial(tmpCost[i].thingDef))
+                if (cost[i].thingDef != null && cost[i].count > 0 && !IsExcludedMaterial(cost[i].thingDef))
                 {
                     return true;
                 }
@@ -248,12 +245,27 @@ namespace Yuudong2Mod
 
         public static bool AnyNeedsRepair(Pawn pawn, RepairKind kind)
         {
-            return Items(pawn, kind).Any(item => NeedsRepair(pawn, item));
+            foreach (Thing item in Items(pawn, kind))
+            {
+                if (NeedsRepair(pawn, item))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
+        // 정착민마다 생각할 때마다 불리므로 LINQ 없이 돈다.
         public static bool AnyNeedsRepair(Pawn pawn)
         {
-            return Kinds.Any(kind => AnyNeedsRepair(pawn, kind));
+            for (int i = 0; i < Kinds.Length; i++)
+            {
+                if (AnyNeedsRepair(pawn, Kinds[i]))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static IEnumerable<RepairKind> KindsNeedingRepair(Pawn pawn)
@@ -342,9 +354,10 @@ namespace Yuudong2Mod
             return null;
         }
 
-        public static bool IsRepairing(Pawn pawn)
+        // 무기를 작업대에 맡겨 둔 정착민. 그동안 다른 무기를 찾아 들지 않는다.
+        public static bool IsRepairingWeapons(Pawn pawn)
         {
-            return pawn.Spawned && BenchDefs.Count > 0 && BenchHolding(pawn) != null;
+            return pawn.Spawned && BenchDefs.Count > 0 && BenchHolding(pawn)?.Kind == RepairKind.Weapon;
         }
 
         // 그 종류를 고치는, 비어 있고 지금 쓸 수 있는 작업대 중 갈 수 있는 가장 가까운 것.
@@ -439,8 +452,23 @@ namespace Yuudong2Mod
 
         public RepairKind Kind => ((CompProperties_ApparelRepair)props).kind;
 
-        // 이 작업대가 만드는 물건의 작업 효과와 소리(재봉, 단조, 기계 가공).
-        public RecipeDef WorkRecipe => parent.def.AllRecipes.FirstOrDefault(r => r.effectWorking != null || r.soundWorking != null);
+        // 이 작업대가 만드는 물건의 작업 효과와 소리(재봉, 단조, 기계 가공). 작업대 종류마다 한 번만 찾는다.
+        private static readonly Dictionary<ThingDef, (EffecterDef effect, SoundDef sound)> workEffects = new Dictionary<ThingDef, (EffecterDef, SoundDef)>();
+
+        public EffecterDef WorkEffect => WorkEffects().effect;
+
+        public SoundDef WorkSound => WorkEffects().sound;
+
+        private (EffecterDef effect, SoundDef sound) WorkEffects()
+        {
+            if (!workEffects.TryGetValue(parent.def, out (EffecterDef effect, SoundDef sound) found))
+            {
+                List<RecipeDef> recipes = parent.def.AllRecipes;
+                found = (recipes.FirstOrDefault(r => r.effectWorking != null)?.effectWorking, recipes.FirstOrDefault(r => r.soundWorking != null)?.soundWorking);
+                workEffects[parent.def] = found;
+            }
+            return found;
+        }
 
         public float Progress => workTotal > 0f ? Mathf.Clamp01(1f - workLeft / workTotal) : 0f;
 
@@ -540,10 +568,11 @@ namespace Yuudong2Mod
             for (int i = 0; i < plan.Count; i++)
             {
                 Thing item = plan[i];
-                workTotal += ApparelRepairUtility.RepairWork(item);
+                float work = ApparelRepairUtility.RepairWork(item);
                 if (TakeFrom(pawn, item))
                 {
                     repairing.Add(item);
+                    workTotal += work;
                 }
             }
             if (repairing.Count == 0)
@@ -609,7 +638,7 @@ namespace Yuudong2Mod
 
         private void DelayApparelOptimize()
         {
-            if (user?.mindState == null)
+            if (Kind != RepairKind.Apparel || user?.mindState == null)
             {
                 return;
             }
@@ -690,10 +719,16 @@ namespace Yuudong2Mod
             {
                 return false;
             }
-            if (wielded.Contains(item) && pawn.equipment.Primary == null)
+            ThingWithComps primary = pawn.equipment.Primary;
+            if (wielded.Contains(item) && primary == null)
             {
                 pawn.equipment.AddEquipment(weapon);
                 return true;
+            }
+            // 그동안 같은 종류의 무기를 들었으면 보조 무기가 될 수 없으니 작업대 앞에 내려놓는다.
+            if (primary != null && primary.def.IsRangedWeapon == weapon.def.IsRangedWeapon)
+            {
+                return false;
             }
             if (pawn.inventory == null || !pawn.inventory.innerContainer.TryAdd(weapon))
             {
@@ -701,7 +736,7 @@ namespace Yuudong2Mod
             }
             if (WeaponPairUtility.Active)
             {
-                GameComponent_WeaponPair.Instance?.MarkSidearm(pawn, weapon);
+                GameComponent_WeaponPair.Instance?.MarkSidearm(pawn, weapon, resumeAuto: false);
             }
             return true;
         }
@@ -828,7 +863,8 @@ namespace Yuudong2Mod
             {
                 return 0f;
             }
-            if (ApparelRepairUtility.BenchHolding(pawn) == null && (Waiting(pawn) || !ApparelRepairUtility.AnyNeedsRepair(pawn)))
+            CompApparelRepair holding = ApparelRepairUtility.BenchHolding(pawn);
+            if (holding != null ? Stalled(holding) : Waiting(pawn) || !ApparelRepairUtility.AnyNeedsRepair(pawn))
             {
                 return 0f;
             }
@@ -837,6 +873,12 @@ namespace Yuudong2Mod
                 return TiredPriority;
             }
             return Priority;
+        }
+
+        // 맡겨 둔 작업대가 전력·연료가 없거나 고장 나 수선을 이어 갈 수 없다. 다 고친 것은 전력 없이도 찾아간다.
+        private static bool Stalled(CompApparelRepair holding)
+        {
+            return holding.State == ApparelRepairState.Working && !holding.Usable;
         }
 
         // 다른 세이브에서 남은 값은 간격보다 멀리 있으므로 무시한다.
@@ -868,7 +910,7 @@ namespace Yuudong2Mod
             if (holding != null)
             {
                 Thing held = holding.parent;
-                if (held.IsForbidden(pawn) || held.IsBurning() || !pawn.CanReserveAndReach(held, PathEndMode.InteractionCell, Danger.Some))
+                if (Stalled(holding) || held.IsForbidden(pawn) || held.IsBurning() || !pawn.CanReserveAndReach(held, PathEndMode.InteractionCell, Danger.Some))
                 {
                     return null;
                 }
@@ -1102,9 +1144,24 @@ namespace Yuudong2Mod
                     ReadyForNextToil();
                 }
             };
+            // 바닐라 작업대 일처럼 매 틱 작업대에 알려 연료를 쓰게 한다.
+            repair.tickAction = () =>
+            {
+                if (Comp?.State == ApparelRepairState.Working && Comp.Usable)
+                {
+                    (job.GetTarget(BenchInd).Thing as IBillGiverWithTickAction)?.UsedThisTick();
+                }
+            };
             repair.tickIntervalAction = delta =>
             {
                 CompApparelRepair comp = Comp;
+                // 전력·연료가 끊기거나 고장 나면 기다리지 않고 그만둔다. 고쳐지면 다시 와서 이어 한다.
+                if (comp.State == ApparelRepairState.Working && !comp.Usable)
+                {
+                    JobGiver_RepairApparel.Postpone(pawn);
+                    EndJobWith(JobCondition.Incompletable);
+                    return;
+                }
                 pawn.rotationTracker.FaceTarget(job.GetTarget(BenchInd));
                 pawn.GainComfortFromCellIfPossible(delta, chairsOnly: true);
                 comp.DoWork(delta, pawn);
@@ -1123,8 +1180,8 @@ namespace Yuudong2Mod
             repair.handlingFacing = true;
             repair.defaultCompleteMode = ToilCompleteMode.Never;
             repair.WithProgressBar(BenchInd, () => Comp.Progress);
-            repair.WithEffect(() => Comp?.WorkRecipe?.effectWorking, BenchInd);
-            repair.PlaySustainerOrSound(() => Comp?.WorkRecipe?.soundWorking);
+            repair.WithEffect(() => Comp?.WorkEffect, BenchInd);
+            repair.PlaySustainerOrSound(() => Comp?.WorkSound);
             yield return repair;
 
             // 4. 다 고친 것을 꺼내 입는다(든다).

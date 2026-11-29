@@ -43,10 +43,14 @@ namespace Yuudong2Mod
             return sidearmOwners.TryGetValue(thing.thingIDNumber, out int owner) && owner == pawn.thingIDNumber;
         }
 
-        public void MarkSidearm(Pawn pawn, Thing thing)
+        // resumeAuto: 플레이어가 장비 탭에서 보조 무기를 내려놓아 꺼 둔 자동 찾기를 다시 켤지. 수선에서 돌려줄 때는 그대로 둔다.
+        public void MarkSidearm(Pawn pawn, Thing thing, bool resumeAuto = true)
         {
             sidearmOwners[thing.thingIDNumber] = pawn.thingIDNumber;
-            noAutoSidearm.Remove(pawn.thingIDNumber);
+            if (resumeAuto)
+            {
+                noAutoSidearm.Remove(pawn.thingIDNumber);
+            }
         }
 
         public void StopAutoSidearm(Pawn pawn)
@@ -390,7 +394,7 @@ namespace Yuudong2Mod
         {
             GameComponent_WeaponPair tracker = GameComponent_WeaponPair.Instance;
             // 무기를 작업대에 맡겨 둔 동안에는 다른 무기를 찾아 들지 않는다.
-            if (tracker == null || !CanArmItself(pawn) || ApparelRepairUtility.IsRepairing(pawn) || !tracker.AutoSidearmAllowed(pawn) || !tracker.SidearmSearchDue(pawn, Find.TickManager.TicksGame))
+            if (tracker == null || !CanArmItself(pawn) || ApparelRepairUtility.IsRepairingWeapons(pawn) || !tracker.AutoSidearmAllowed(pawn) || !tracker.SidearmSearchDue(pawn, Find.TickManager.TicksGame))
             {
                 return null;
             }

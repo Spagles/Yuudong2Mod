@@ -105,10 +105,12 @@ namespace Yuudong2Mod
         private static readonly AccessTools.FieldRef<WorldComponent_GravshipController, PlanetTile> LandingTileRef =
             AccessTools.FieldRefAccess<WorldComponent_GravshipController, PlanetTile>("landingTile");
 
+        // 닻이 있으면 바닐라는 "두고 가는 사람" 확인을 띄우지 않으므로, 맵을 버리면 사라질 것이 하나라도 있으면 남긴다:
+        // 정착민·죄수·동물·메카노이드, 냉동관 속 정착민, 포켓 맵의 정착민(바닐라가 맵 제거를 막는 폰 판정), 다른 중력 엔진.
         public static bool ShouldLeaveMap(Map map, PlanetTile takeoffTile, PlanetTile landingTile)
         {
-            return map != null && takeoffTile != landingTile && !map.mapPawns.AnyColonistSpawned && !KeptSettlement(map.Parent)
-                && !map.listerThings.ThingsOfDef(ThingDefOf.GravEngine).Any(e => e.Spawned && e.Faction == Faction.OfPlayer);
+            return map != null && takeoffTile != landingTile && !map.mapPawns.AnyPawnBlockingMapRemoval && !KeptSettlement(map.Parent)
+                && !map.listerBuildings.allBuildingsColonist.Any(b => b is Building_GravEngine && b.Spawned);
         }
 
         // 정착지는 남긴다. 중력선이 빈 타일에 내리면 바닐라가 "(배 이름) 착륙 지점"이라는 이름을 붙이는데, 그 이름 그대로인 곳만 잠깐 들른 곳으로 보고 버린다.

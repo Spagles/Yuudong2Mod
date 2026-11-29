@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -16,7 +15,7 @@ namespace Yuudong2Mod
     {
         private const int MaxRetries = 40;
 
-        // 칸 하나에 못 놓아 다시 고르는 것은 흔하다(더미가 꽉 참). 같은 칸을 이만큼 되풀이하면 무엇이 막는지 한 번 남긴다.
+        // 칸 하나에 못 놓아 다시 고르는 것은 흔하다(더미가 꽉 참). 한 틱에 이만큼 칸을 못 놓고도 바닐라가 못 놓은 칸을 또 고르면, 그 칸을 무엇이 막는지 칸마다 한 번 남긴다.
         private const int ReportAfter = 3;
 
         private static readonly Func<Thing, IEnumerable<IntVec3>> PlaceCells =
@@ -25,9 +24,10 @@ namespace Yuudong2Mod
         // 바닐라가 못 놓은 칸을 다시 골라 대신 다른 칸을 고른 횟수. 게임 테스트가 본다.
         public static int Interventions;
 
+        // 이전 게임의 폰·물건을 붙잡아 두지 않도록 번호만 들고 있는다.
         private static int lastTick = -1;
-        private static Pawn lastPawn;
-        private static Thing lastThing;
+        private static int lastPawnId = -1;
+        private static int lastThingId = -1;
         private static IntVec3 lastCell = IntVec3.Invalid;
         private static readonly HashSet<IntVec3> failed = new HashSet<IntVec3>();
 
@@ -42,7 +42,7 @@ namespace Yuudong2Mod
             Job job = actor.CurJob;
             Thing thing = job.GetTarget(carryItemInd).Thing;
             int tick = Find.TickManager.TicksGame;
-            bool retry = tick == lastTick && actor == lastPawn && thing == lastThing && lastCell.IsValid;
+            bool retry = tick == lastTick && actor.thingIDNumber == lastPawnId && thing != null && thing.thingIDNumber == lastThingId && lastCell.IsValid;
             if (!retry)
             {
                 failed.Clear();
@@ -52,8 +52,8 @@ namespace Yuudong2Mod
                 failed.Add(lastCell);
             }
             lastTick = tick;
-            lastPawn = actor;
-            lastThing = thing;
+            lastPawnId = actor.thingIDNumber;
+            lastThingId = thing?.thingIDNumber ?? -1;
             lastCell = IntVec3.Invalid;
 
             original();
@@ -91,8 +91,8 @@ namespace Yuudong2Mod
             Map map = actor.Map;
             string things = map == null ? "-" : string.Join(", ", map.thingGrid.ThingsListAt(cell).Select(t => $"{t} ({t.def.category}, {t.stackCount}/{t.def.stackLimit}, stacks with carried: {t.CanStackWith(thing)})"));
             Building edifice = map == null ? null : cell.GetEdifice(map);
-            Log.Warning($"[Yuudong2Mod] 작업대 재료 내려놓기: {actor} ({job}) carrying {actor.carryTracker.CarriedThing} ({actor.carryTracker.CarriedThing?.stackCount}/{actor.carryTracker.CarriedThing?.def.stackLimit}), target {thing}, "
-                + $"keeps failing at {cell}: edifice {edifice?.ToString() ?? "none"} (max items {(map == null ? 0 : cell.GetMaxItemsAllowedInCell(map))}), things [{things}]. Skipping that cell.");
+            Log.WarningOnce($"[Yuudong2Mod] 작업대 재료 내려놓기: {actor} ({job}) carrying {actor.carryTracker.CarriedThing} ({actor.carryTracker.CarriedThing?.stackCount}/{actor.carryTracker.CarriedThing?.def.stackLimit}), target {thing}, "
+                + $"keeps failing at {cell}: edifice {edifice?.ToString() ?? "none"} (max items {(map == null ? 0 : cell.GetMaxItemsAllowedInCell(map))}), things [{things}]. Skipping that cell.", Gen.HashCombineInt(cell.GetHashCode(), thing?.def.shortHash ?? 0));
         }
 
         // 바닐라 칸 고르기와 같은 기준이되, 한도를 넘겨 쌓인 더미도 꽉 찬 것으로 본다.

@@ -6,7 +6,7 @@ using Verse;
 namespace Yuudong2Mod
 {
     // Raids For Me 포팅. 통신기 세력 대화에 "모욕하기"를 추가하고, 적대 세력이면 습격을 부른다.
-    // 원본 기본 설정값(습격 확률 100%, 호감도 1~15 감소, 1~8시간 뒤 습격, 낮은 확률로 드롭 포드)을 쓴다.
+    // 원본 기본 설정값(습격 확률 100%, 호감도 1~15 감소, 1~7시간 뒤 습격, 낮은 확률로 드롭 포드)을 쓴다.
     public static class InsultFactionUtility
     {
         private const int MaxGoodwillLoss = 15;
@@ -69,15 +69,10 @@ namespace Yuudong2Mod
             }
             else
             {
-                parms.raidArrivalMode = InSpace(map) ? null : PawnsArrivalModeDefOf.EdgeWalkIn;
+                parms.raidArrivalMode = ShuttleTraderUtility.InSpace(map) ? null : PawnsArrivalModeDefOf.EdgeWalkIn;
                 delayTicks = Rand.RangeInclusive(MinRaidDelayHours, MaxRaidDelayHours - 1) * GenDate.TicksPerHour;
             }
             return parms;
-        }
-
-        public static bool InSpace(Map map)
-        {
-            return map.Tile.Valid && map.Tile.LayerDef.isSpace;
         }
     }
 

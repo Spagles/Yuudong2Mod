@@ -138,8 +138,8 @@ namespace Yuudong2Mod
         {
             __result = TradingStockUtility.ScaleCount(__instance.trader, __result);
         }
-    }
-
+    }
+
     // 통신기의 상인 요청 대기 시간을 궤도 상선 빈도와 같은 비율로 줄인다.
     // 바닐라는 "마지막 요청 시각 + 대기 시간(상단 4일, 궤도 상선 15일)"과 지금을 비교하므로,
     // 메뉴를 만드는 동안만 마지막 요청 시각을 줄어든 만큼 앞당겼다가 되돌린다.
