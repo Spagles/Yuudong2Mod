@@ -22,6 +22,7 @@ namespace Yuudong2Test
         {
             ("features", Features_),
             ("surgery manager", Surgery),
+            ("shelves", ShelvesProbe),
             ("surgery crafting", SurgeryCraftingProbe),
             ("order tools", OrderToolsProbe),
             ("gravship no range", GravshipNoRange),
@@ -2646,6 +2647,46 @@ namespace Yuudong2Test
                 GameComponent_ShuttleTraders.Depart(visit);
                 comp.visits.Remove(visit);
             }
+            sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
+        }
+
+        // 선반 기능: 바닐라·Gloomy·Neat Storage 가구에 감속 제거와 보관 제한 제거가 정한 대로 걸렸는지 본다.
+        private static void ShelvesProbe(StringBuilder sb)
+        {
+            int bad = 0;
+            void Check(bool ok, string text)
+            {
+                bad += ok ? 0 : 1;
+                sb.AppendLine($"{(ok ? "ok  " : "FAIL")} {text}");
+            }
+            bool slow = Yuudong2Mod.Yuudong2Mod.AppliedFeatures.Contains(Features.ShelfNoSlowdown);
+            bool all = Yuudong2Mod.Yuudong2Mod.AppliedFeatures.Contains(Features.ShelfAcceptAll);
+            ThingDef chunk = DefDatabase<ThingDef>.GetNamedSilentFail("ChunkGranite");
+            void Expect(string defName, bool walkable, bool acceptsChunk)
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+                if (def == null)
+                {
+                    sb.AppendLine($"info: {defName} not loaded");
+                    return;
+                }
+                bool isWalkable = def.pathCost == 0 && def.passability == Traversability.Standable;
+                // 고정 보관 제한이 없는 가구(Gloomy 선반)는 원래 무엇이든 받는다.
+                ThingFilter fixedFilter = def.building?.fixedStorageSettings?.filter;
+                bool chunkOk = chunk != null && (fixedFilter == null || fixedFilter.Allows(chunk));
+                Check((!slow || isWalkable == walkable) && (!all || chunkOk == acceptsChunk),
+                    $"{defName}: walkable {isWalkable} (want {walkable}), takes granite chunks {chunkOk} (want {acceptsChunk})");
+            }
+            Expect("Shelf", true, true);
+            Expect("ShelfSmall", true, true);
+            Expect("GL_Shelf", true, true);
+            Expect("sbz_DisplayShelf", true, true);
+            Expect("sbz_Crate", true, true);
+            Expect("sbz_Pallet", true, true);
+            Expect("sbz_WeaponRack", true, false);
+            Expect("sbz_HangerShelf", true, false);
+            Expect("sbz_Safe", true, false);
+            sb.AppendLine($"info: shelf-like storage kinds {DefDatabase<ThingDef>.AllDefsListForReading.Count(ShelfUtility.IsShelfLike)}, still slowing {ShelfUtility.NoSlowdownTargets().Count}, accept all on {ShelfUtility.AcceptAllTargets().Count} kinds");
             sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
         }
 

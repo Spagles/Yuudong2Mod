@@ -33,7 +33,8 @@ namespace Yuudong2Mod
                 }
             }
 
-            WhenEnabled(Features.ShelfNoSlowdown, ShelfPathCostUtility.RemoveShelfPathCosts);
+            WhenEnabled(Features.ShelfNoSlowdown, ShelfUtility.RemoveShelfPathCosts);
+            WhenEnabled(Features.ShelfAcceptAll, ShelfUtility.AcceptEverything);
             WhenEnabled(Features.EpoeAiCore, EpoeCompatibilityUtility.ApplyDefPatches);
             WhenEnabled(Features.DragonianGenes, DragonianCompatibilityUtility.ApplyDefPatches);
             WhenEnabled(Features.DragonianMix, DragonianOrbRemoval.RegisterRemovedDefs);

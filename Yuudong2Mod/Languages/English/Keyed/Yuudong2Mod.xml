@@ -30,9 +30,9 @@
   <Yuudong2.Feature.SameBedLovin>Same-bed lovin</Yuudong2.Feature.SameBedLovin>
   <Yuudong2.Feature.SameBedLovin.Desc>Pawns lying in the same shared bed can do lovin without a romantic relationship.</Yuudong2.Feature.SameBedLovin.Desc>
   <Yuudong2.Feature.ShelfNoSlowdown>No shelf slowdown</Yuudong2.Feature.ShelfNoSlowdown>
-  <Yuudong2.Feature.ShelfNoSlowdown.Desc>Shelves and small shelves no longer slow movement, and drafted pawns can stand on them.</Yuudong2.Feature.ShelfNoSlowdown.Desc>
+  <Yuudong2.Feature.ShelfNoSlowdown.Desc>Walking over shelves no longer slows pawns down, and drafted pawns can stand on them. Covers vanilla shelves and small shelves, other mods' shelves in the shelf storage group, Gloomy shelves and all Neat Storage furniture. Furniture that was impassable stays that way.</Yuudong2.Feature.ShelfNoSlowdown.Desc>
   <Yuudong2.Feature.ShelfAcceptAll>Shelves accept everything</Yuudong2.Feature.ShelfAcceptAll>
-  <Yuudong2.Feature.ShelfAcceptAll.Desc>Shelves and small shelves can hold everything a stockpile can (including chunks, plants, packaged furniture, wastepacks and large corpses). Pick what they take in the shelf's storage settings.</Yuudong2.Feature.ShelfAcceptAll.Desc>
+  <Yuudong2.Feature.ShelfAcceptAll.Desc>Shelves can hold everything a stockpile can (including chunks, plants, packaged furniture, wastepacks and large corpses). Pick what they take in the shelf's storage settings. Covers vanilla shelves and small shelves, other mods' shelves in the shelf storage group, Gloomy shelves and Neat Storage's general storage (display, open and tall shelves, crates, pallets). Neat Storage's special furniture such as weapon racks, wardrobes and safes keeps what it was made for.</Yuudong2.Feature.ShelfAcceptAll.Desc>
   <Yuudong2.Feature.HealthCardSorting>Health tab sorting</Yuudong2.Feature.HealthCardSorting>
   <Yuudong2.Feature.HealthCardSorting.Desc>Body parts appear in the same order for every pawn: parts that vanilla ranks equally (by height and size) follow the body structure instead of surgery order. Within each body part, lists non-injury entries first and injuries after, both sorted by name.</Yuudong2.Feature.HealthCardSorting.Desc>
   <Yuudong2.Feature.MessagePlacement>Message placement</Yuudong2.Feature.MessagePlacement>
