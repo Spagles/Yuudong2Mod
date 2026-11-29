@@ -2737,6 +2737,8 @@ namespace Yuudong2Test
             }
             Check(visit.cargoShips.All(s => s.shipThing != null && s.shipThing.Spawned) && visit.passengerShip.shipThing.Spawned,
                 $"shuttle at {visit.passengerShip.shipThing.Position}, cargo at {string.Join(", ", visit.cargoShips.Select(s => s.shipThing?.Position.ToString() ?? "-"))}");
+            Check(visit.AllShips.All(s => s.shipThing.Faction == visit.faction && s.ShuttleComp != null && !s.ShuttleComp.ShowLoadingGizmos && !s.ShuttleComp.IsPlayerShuttle),
+                $"ships belong to {visit.faction.Name}, so the player gets no launch or loading buttons and no contents tab");
             List<Pawn> exposed = visit.lord.ownedPawns.Where(p => p.ConcernedByVacuum && p.GetStatValue(StatDefOf.VacuumResistance) < 0.5f).ToList();
             Check(exposed.Count == 0, $"everyone who needs it wears vacuum gear; without: {string.Join(", ", exposed.Select(p => $"{p.LabelShort} [{p.def.defName}] {p.GetStatValue(StatDefOf.VacuumResistance):P0}: {string.Join("/", p.apparel?.WornApparel.Select(a => a.def.defName) ?? Enumerable.Empty<string>())}"))}");
             List<Thing> cargo = visit.cargoShips.SelectMany(s => s.TransporterComp.innerContainer).ToList();

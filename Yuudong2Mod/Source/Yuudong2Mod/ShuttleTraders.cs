@@ -221,6 +221,7 @@ namespace Yuudong2Mod
             }
 
             TransportShip passengerShip = TransportShipMaker.MakeTransportShip(TransportShipDefOf.Ship_Shuttle, passengers.Cast<Thing>().Concat(inPassengerShip));
+            ClaimShip(passengerShip, parms.faction);
             passengerShip.ArriveAt(landing, map.Parent);
             ShipJob_Unload unload = (ShipJob_Unload)ShipJobMaker.MakeShipJob(ShipJobDefOf.Unload);
             unload.dropMode = TransportShipDropMode.PawnsOnly;
@@ -238,6 +239,7 @@ namespace Yuudong2Mod
             for (int i = 0; i < cargoSpots.Count; i++)
             {
                 TransportShip cargo = TransportShipMaker.MakeTransportShip(CargoShipDef, loads[i]);
+                ClaimShip(cargo, parms.faction);
                 cargo.ArriveAt(cargoSpots[i], map.Parent);
                 cargo.AddJob(ShipJobDefOf.WaitForever);
                 visit.cargoShips.Add(cargo);
@@ -296,6 +298,15 @@ namespace Yuudong2Mod
                 {
                     comp.requiredPawns.Add(pawn);
                 }
+            }
+        }
+
+        // 상단 세력의 배로 만든다. 세력이 없는 왕복선은 바닐라가 플레이어 것처럼 다뤄서 출발·적재 버튼과 내용물 꺼내기가 나온다.
+        public static void ClaimShip(TransportShip ship, Faction faction)
+        {
+            if (ship?.shipThing != null && faction != null && ship.shipThing.Faction != faction)
+            {
+                ship.shipThing.SetFaction(faction);
             }
         }
 
@@ -436,6 +447,11 @@ namespace Yuudong2Mod
             if (visit.map == null || !Find.Maps.Contains(visit.map) || visit.passengerShip == null || visit.passengerShip.Disposed)
             {
                 return Finish(visit);
+            }
+            // 세력을 붙이기 전 버전에서 온 배도 상단 세력의 배로 고친다.
+            foreach (TransportShip ship in visit.AllShips)
+            {
+                ShuttleTraderUtility.ClaimShip(ship, visit.faction);
             }
             if (visit.lord == null)
             {
