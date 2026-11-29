@@ -85,7 +85,15 @@
   <Yuudong2.Feature.OrbitalTraderFrequency>궤도 상선 빈도 4배</Yuudong2.Feature.OrbitalTraderFrequency>
   <Yuudong2.Feature.OrbitalTraderFrequency.Desc>랜디처럼 무작위 사건을 쓰는 스토리텔러에서 궤도 상선이 4배 자주 옵니다. 통신기로 궤도 상선이나 상단을 부른 뒤 다시 부를 수 있을 때까지의 대기 시간도 4분의 1로 줄어듭니다(상단 4일 → 1일, 궤도 상선 15일 → 3.75일). (Trading Options)</Yuudong2.Feature.OrbitalTraderFrequency.Desc>
   <Yuudong2.Feature.InsultFaction>세력 모욕하기</Yuudong2.Feature.InsultFaction>
-  <Yuudong2.Feature.InsultFaction.Desc>통신기 세력 대화에 모욕하기를 추가합니다. 적대 세력을 모욕하면 1~7시간 뒤 습격이 옵니다. 우주 맵에서는 가장자리에서 걸어 들어오지 않고 우주에서 쓸 수 있는 방식(셔틀, 드롭 포드)으로 옵니다. 다른 모드가 위협 점수 상한을 풀어 두어도 습격 점수는 바닐라 상한인 10000점을 넘지 않습니다. (Raids For Me)</Yuudong2.Feature.InsultFaction.Desc>
+  <Yuudong2.Feature.InsultFaction.Desc>통신기 세력 대화에 모욕하기를 추가합니다. 적대 세력을 모욕하면 1~7시간 뒤 습격이 옵니다. 우주 맵에서는 가장자리에서 걸어 들어오지 않고 우주에서 쓸 수 있는 방식(셔틀, 드롭 포드)으로 옵니다. (Raids For Me)</Yuudong2.Feature.InsultFaction.Desc>
+  <Yuudong2.Feature.UnlimitedThreatScale>위협 배율 무제한</Yuudong2.Feature.UnlimitedThreatScale>
+  <Yuudong2.Feature.UnlimitedThreatScale.Desc>사용자 지정 난이도의 위협 배율을 슬라이더(최대 500%) 대신 숫자로 원하는 만큼 넣습니다. 바닐라가 10000에서 자르는 위협 점수 상한을 바꾸거나 없애고, 재산 100만에서 멈추는 재산별 위협 점수 곡선을 그 뒤로도 계속 늘게 할 수 있습니다. 습격 무리 구성의 최대 점수 제한도 무시합니다. 상한을 없애면 부유한 정착지에는 적 수백 명이 한꺼번에 와서 게임이 한참 멈출 수 있습니다. 세부 설정에서 고릅니다. (Unlimited Threat Scale 포팅)</Yuudong2.Feature.UnlimitedThreatScale.Desc>
+  <Yuudong2.UnlimitedThreatScale.ScaleInGame>위협 배율은 게임을 불러온 뒤 여기서, 또는 사용자 지정 난이도 화면에서 바꿉니다.</Yuudong2.UnlimitedThreatScale.ScaleInGame>
+  <Yuudong2.UnlimitedThreatScale.Uncap>위협 점수 상한 없애기</Yuudong2.UnlimitedThreatScale.Uncap>
+  <Yuudong2.UnlimitedThreatScale.Uncap.Desc>바닐라는 기본 위협 점수를 10000에서 자릅니다. 켜면 자르지 않습니다.</Yuudong2.UnlimitedThreatScale.Uncap.Desc>
+  <Yuudong2.UnlimitedThreatScale.Cap>위협 점수 상한 (바닐라 10000)</Yuudong2.UnlimitedThreatScale.Cap>
+  <Yuudong2.UnlimitedThreatScale.UncapWealth>재산 곡선 상한 없애기</Yuudong2.UnlimitedThreatScale.UncapWealth>
+  <Yuudong2.UnlimitedThreatScale.UncapWealth.Desc>바닐라는 재산 100만부터는 재산이 늘어도 위협 점수가 더 늘지 않습니다. 켜면 그 뒤로도 마지막 기울기대로 계속 늡니다.</Yuudong2.UnlimitedThreatScale.UncapWealth.Desc>
   <Yuudong2.Feature.EpoeAiCore>EPOE 인공자아 핵</Yuudong2.Feature.EpoeAiCore>
   <Yuudong2.Feature.EpoeAiCore.Desc>EPOE-Forked가 있으면 인공자아 핵의 주기 치료와 AI 결함을 없애고 최고 상태 보너스만 남깁니다.</Yuudong2.Feature.EpoeAiCore.Desc>
   <Yuudong2.Feature.DragonianGenes>드래고니안 유전자 제한 제거</Yuudong2.Feature.DragonianGenes>

@@ -76,6 +76,7 @@ namespace Yuudong2Mod
         public const string MultiHaul = "MultiHaul";
         public const string SettlementConquest = "SettlementConquest";
         public const string EnemyBaseScaling = "EnemyBaseScaling";
+        public const string UnlimitedThreatScale = "UnlimitedThreatScale";
         public const string RealRuinsBases = "RealRuinsBases";
         public const string EnemyGravship = "EnemyGravship";
         public const string FactionWar = "FactionWar";
@@ -119,7 +120,7 @@ namespace Yuudong2Mod
             new FeatureGroup("Interface", MessagePlacement, HealthCardSorting, DamageIndicators, LetterStackCleaner, SmartSpeed, TpsDisplay, SaveHotkey, DragSelect, GeneAssistant, TechprintTradeHighlight, OrderTools, NoBeaconAlert),
             new FeatureGroup("Pawn", HairUnderHats, HiddenBionicEyes, EquipmentDurability, QualityDurability, WeaponPair, EndlessGrowth, NoGrowthNickname, RpgLevelUp, BirthAgeByLifespan, CalmMoveSpeed, BetterHearing, SleepLimits, ImplantsOnAddedParts, NoEmpBrainShock, PolicyWeapons),
             new FeatureGroup("Ideology", AllSpecialistsCanWork, RolesUntiedToMemes, NoIdeologyLimits, AutoCastSpecialistCommands, FasterBiosculpter),
-            new FeatureGroup("Trade", CaravanArrivalSpot, TradeShipDropSpot, MapWideTradeBeacon, TradeStockBoost, OrbitalTraderFrequency, InsultFaction, EmpireGoodwillFix, EnemyBaseScaling, RealRuinsBases, EnemyGravship, FactionWar, SettlementConquest, NoFactionLimit),
+            new FeatureGroup("Trade", CaravanArrivalSpot, TradeShipDropSpot, MapWideTradeBeacon, TradeStockBoost, OrbitalTraderFrequency, InsultFaction, EmpireGoodwillFix, UnlimitedThreatScale, EnemyBaseScaling, RealRuinsBases, EnemyGravship, FactionWar, SettlementConquest, NoFactionLimit),
             new FeatureGroup("Performance", WorldPawnSleep, FastTickInterval, FastMoodThoughts, IdleMissingParts, PlantSwayPerFrame, IdleIceChecks, DoorReachabilityCache),
             new FeatureGroup("Compatibility", EpoeAiCore, DragonianGenes, DragonianHealing, DragonianMix, GloomyFurnitureFix, RatkinDrawScaleFix, RatkinShieldAnyWeapon),
         };
@@ -128,7 +129,7 @@ namespace Yuudong2Mod
         public static readonly HashSet<string> WithDetails = new HashSet<string>
         {
             HairUnderHats, CustomMapSize, NoIdeologyLimits, RoomFood, MeatOptimization, DamageIndicators, LetterStackCleaner,
-            SmartSpeed, EndlessGrowth, AutoCastSpecialistCommands, RomanceTweaks, RpgLevelUp, GeneAssistant, RealisticRooms, BetterWorkbench, GeneRipper, TradeStockBoost, FactionWar, LitterDecay, EnemyGravship, StackLimit, GravshipLaunchSiteExpiry, QualityDurability,
+            SmartSpeed, EndlessGrowth, AutoCastSpecialistCommands, RomanceTweaks, RpgLevelUp, GeneAssistant, RealisticRooms, BetterWorkbench, GeneRipper, TradeStockBoost, FactionWar, LitterDecay, EnemyGravship, StackLimit, GravshipLaunchSiteExpiry, QualityDurability, UnlimitedThreatScale,
         };
 
         public static bool Enabled(string feature)
@@ -250,6 +251,9 @@ namespace Yuudong2Mod
         public int litterDecayDays = 3;
         public int stackLimitMultiplier = 1;
         public int qualityDurabilityStep = 20;
+        public bool uncapThreatPoints = true;
+        public int threatPointsCap = 10000;
+        public bool uncapWealthCurves = true;
         public int gravshipLaunchSiteDays = 3;
         public int enemyGravshipChance = 15;
         public bool enemyGravshipCutscene = true;
@@ -378,6 +382,9 @@ namespace Yuudong2Mod
             Scribe_Values.Look(ref litterDecayDays, "litterDecayDays", 3);
             Scribe_Values.Look(ref stackLimitMultiplier, "stackLimitMultiplier", 1);
             Scribe_Values.Look(ref qualityDurabilityStep, "qualityDurabilityStep", 20);
+            Scribe_Values.Look(ref uncapThreatPoints, "uncapThreatPoints", true);
+            Scribe_Values.Look(ref threatPointsCap, "threatPointsCap", 10000);
+            Scribe_Values.Look(ref uncapWealthCurves, "uncapWealthCurves", true);
             Scribe_Values.Look(ref gravshipLaunchSiteDays, "gravshipLaunchSiteDays", 3);
             Scribe_Values.Look(ref enemyGravshipChance, "enemyGravshipChance", 15);
             Scribe_Values.Look(ref enemyGravshipCutscene, "enemyGravshipCutscene", true);
@@ -642,6 +649,9 @@ namespace Yuudong2Mod
                     break;
                 case Features.QualityDurability:
                     QualityDurabilityUtility.DrawSettings(body, settings);
+                    break;
+                case Features.UnlimitedThreatScale:
+                    UnlimitedThreatScaleUtility.DrawSettings(body, settings);
                     break;
             }
         }

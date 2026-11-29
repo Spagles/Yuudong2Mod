@@ -5,6 +5,7 @@
 # Usage: powershell -File Tools/GameTest.ps1 [-Mode boot|save] [-Save <name>] [-Ticks 5000] [-TimeoutSec 900] [-AllowRunning] [-Windowed]
 #   -DisableFeatures A,B,...: turn these Yuudong2Mod features off for this run only ("all" for every feature), to compare TPS with and without them.
 #   -DropMods a.b,c.d: leave these mods (package ids) out of the test's mod list, to test a save without a mod it was made with.
+#   -Probes "insult raid,quality durability": run only these Yuudong2Test checks (names as in the report), to save time.
 #   -Windowed: show the game window. Needed for checks that render, such as the enemy gravship landing cutscene.
 param(
     [ValidateSet("boot", "save")] [string]$Mode = "boot",
@@ -14,7 +15,8 @@ param(
     [switch]$AllowRunning,
     [switch]$Windowed,
     [string]$DisableFeatures = "",
-    [string]$DropMods = ""
+    [string]$DropMods = "",
+    [string]$Probes = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -93,7 +95,7 @@ if ($Mode -eq "save") {
 Remove-Item $logFile, $report -ErrorAction SilentlyContinue
 $gameArgs = @("-NoFileLog", "-NoCrashDialog", "-savedatafolder=$data")
 if (-not $Windowed) { $gameArgs = @("-headless") + $gameArgs }
-if ($Mode -eq "boot") { $gameArgs += "-QuitAfterBoot" } else { $gameArgs += @("-y2test", "-y2ticks=$Ticks", "-y2report=$report") }
+if ($Mode -eq "boot") { $gameArgs += "-QuitAfterBoot" } else { $gameArgs += @("-y2test", "-y2ticks=$Ticks", "-y2report=$report"); if ($Probes) { $gameArgs += "-y2probes=" + ((($Probes -split ",") | ForEach-Object { $_.Trim() -replace " ", "-" }) -join ",") } }
 
 $timer = [Diagnostics.Stopwatch]::StartNew()
 $proc = Start-Process (Join-Path $game "RimWorld.exe") -ArgumentList $gameArgs -WorkingDirectory $game -PassThru -WindowStyle $(if ($Windowed) { "Normal" } else { "Hidden" }) -RedirectStandardOutput $logFile -RedirectStandardError "$logFile.err"

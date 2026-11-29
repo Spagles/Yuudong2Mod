@@ -85,7 +85,15 @@ On automatic, the melee weapon is drawn when an enemy is adjacent and the ranged
   <Yuudong2.Feature.OrbitalTraderFrequency>4x orbital trader frequency</Yuudong2.Feature.OrbitalTraderFrequency>
   <Yuudong2.Feature.OrbitalTraderFrequency.Desc>Orbital traders come 4x as often under storytellers that use random incidents, such as Randy. The wait before you can call an orbital trader or a trade caravan again from the comms console is cut to a quarter as well (caravan 4 days to 1, orbital trader 15 days to 3.75). (Trading Options)</Yuudong2.Feature.OrbitalTraderFrequency.Desc>
   <Yuudong2.Feature.InsultFaction>Insult factions</Yuudong2.Feature.InsultFaction>
-  <Yuudong2.Feature.InsultFaction.Desc>Adds an insult option to comms console faction dialogs. Insulting a hostile faction brings a raid in 1 to 7 hours. On a space map the raid uses an arrival that works in space (shuttles, drop pods) instead of walking in from the edge. Raid points never exceed the vanilla cap of 10000, even if another mod lifts it. (Raids For Me)</Yuudong2.Feature.InsultFaction.Desc>
+  <Yuudong2.Feature.InsultFaction.Desc>Adds an insult option to comms console faction dialogs. Insulting a hostile faction brings a raid in 1 to 7 hours. On a space map the raid uses an arrival that works in space (shuttles, drop pods) instead of walking in from the edge. (Raids For Me)</Yuudong2.Feature.InsultFaction.Desc>
+  <Yuudong2.Feature.UnlimitedThreatScale>Unlimited threat scale</Yuudong2.Feature.UnlimitedThreatScale>
+  <Yuudong2.Feature.UnlimitedThreatScale.Desc>The custom difficulty threat scale becomes a number field with no 500% limit. The vanilla threat points cap of 10000 can be changed or removed, and the wealth curves that stop at 1 million wealth can keep rising past it. The pawn group maker point limit is ignored. Without a cap, a rich colony can get hundreds of raiders at once and the game may stall for a while. Choose in the details. (Unlimited Threat Scale)</Yuudong2.Feature.UnlimitedThreatScale.Desc>
+  <Yuudong2.UnlimitedThreatScale.ScaleInGame>Change the threat scale here once a game is loaded, or on the custom difficulty screen.</Yuudong2.UnlimitedThreatScale.ScaleInGame>
+  <Yuudong2.UnlimitedThreatScale.Uncap>Uncap threat points</Yuudong2.UnlimitedThreatScale.Uncap>
+  <Yuudong2.UnlimitedThreatScale.Uncap.Desc>Vanilla caps base threat points at 10000. When on, there is no cap.</Yuudong2.UnlimitedThreatScale.Uncap.Desc>
+  <Yuudong2.UnlimitedThreatScale.Cap>Threat points cap (vanilla 10000)</Yuudong2.UnlimitedThreatScale.Cap>
+  <Yuudong2.UnlimitedThreatScale.UncapWealth>Uncap wealth curves</Yuudong2.UnlimitedThreatScale.UncapWealth>
+  <Yuudong2.UnlimitedThreatScale.UncapWealth.Desc>In vanilla, wealth past 1 million adds no more threat points. When on, they keep rising at the last slope.</Yuudong2.UnlimitedThreatScale.UncapWealth.Desc>
   <Yuudong2.Feature.EpoeAiCore>EPOE persona core</Yuudong2.Feature.EpoeAiCore>
   <Yuudong2.Feature.EpoeAiCore.Desc>With EPOE-Forked, removes the AI persona core's maintenance and AI issues and keeps only its best-state bonuses.</Yuudong2.Feature.EpoeAiCore.Desc>
   <Yuudong2.Feature.DragonianGenes>Dragonian gene limits</Yuudong2.Feature.DragonianGenes>

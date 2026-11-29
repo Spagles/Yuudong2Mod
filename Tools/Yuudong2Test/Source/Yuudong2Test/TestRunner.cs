@@ -33,6 +33,17 @@ namespace Yuudong2Test
             Log.Message("[Yuudong2Test] test mode on");
         }
 
+        // -y2probes=insult-raid,quality-durability: 이름(공백은 -)이 맞는 검사만 돈다. 없으면 모두 돈다.
+        public static HashSet<string> OnlyProbes => GenCommandLine.TryGetCommandLineArg("y2probes", out string value) && !value.NullOrEmpty()
+            ? new HashSet<string>(value.Split(',').Select(s => s.Trim().ToLowerInvariant()).Where(s => s.Length > 0))
+            : null;
+
+        public static bool ProbeSelected(string name)
+        {
+            HashSet<string> only = OnlyProbes;
+            return only == null || only.Contains(name.Replace(' ', '-').ToLowerInvariant());
+        }
+
         public static int TicksToRun => GenCommandLine.TryGetCommandLineArg("y2ticks", out string value) && int.TryParse(value, out int n) ? n : 5000;
 
         public static string ReportPath => GenCommandLine.TryGetCommandLineArg("y2report", out string value) && !value.NullOrEmpty()
@@ -138,6 +149,10 @@ namespace Yuudong2Test
             Section(sb, "warnings while ticking", TestRunner.TickWarnings);
             foreach ((string name, Action<StringBuilder> probe) in Probes.All)
             {
+                if (!TestRunner.ProbeSelected(name))
+                {
+                    continue;
+                }
                 sb.AppendLine("## " + name);
                 try
                 {

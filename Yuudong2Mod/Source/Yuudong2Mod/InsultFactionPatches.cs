@@ -15,9 +15,6 @@ namespace Yuudong2Mod
         private const float AirDropChance = 0.05f;
         private const float CenterDropChance = 0.25f;
 
-        // 바닐라 위협 점수 상한. 다른 모드가 상한을 풀어 두면 부자 정착지에는 적 수백 명이 한꺼번에 생겨 게임이 한참 멈춘다.
-        private const float MaxRaidPoints = 10000f;
-
         public static DiaOption MakeOption(Pawn negotiator, Faction faction)
         {
             DiaOption option = new DiaOption("Yuudong2.Insult.Option".Translate(faction.leader.LabelCap, faction.Name));
@@ -63,7 +60,6 @@ namespace Yuudong2Mod
             parms.faction = faction;
             parms.raidStrategy = RaidStrategyDefOf.ImmediateAttack;
             parms.target = map;
-            parms.points = UnityEngine.Mathf.Min(parms.points, MaxRaidPoints);
 
             dropPod = faction.def.techLevel >= TechLevel.Industrial && Rand.Chance(AirDropChance);
             if (dropPod)
