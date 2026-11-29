@@ -396,10 +396,42 @@ namespace Yuudong2Mod.SurgeryManager
                 TooltipHandler.TipRegion(cell, "Yuudong2.Surgery.MaterialTip".Translate(kv.Key.LabelCap, have, kv.Value));
                 if (Widgets.ButtonInvisible(cell))
                 {
-                    JumpToBench(map, kv.Key);
+                    // 왼쪽 클릭: 모자라면 만들게 한다. 오른쪽 클릭이나 이미 충분하면 만드는 작업대로 간다.
+                    if (Event.current.button == 1 || have >= kv.Value)
+                    {
+                        JumpToBench(map, kv.Key);
+                    }
+                    else
+                    {
+                        OrderCraft(map, kv.Key, kv.Value);
+                    }
                 }
 
                 x += width + 6f;
+            }
+        }
+
+        private static void OrderCraft(Map map, ThingDef item, int target)
+        {
+            SurgeryCrafting.Result result = SurgeryCrafting.Order(map, item, target);
+            string bench = result.bench?.LabelCap;
+            switch (result.outcome)
+            {
+                case SurgeryCrafting.Outcome.Created:
+                    Messages.Message("Yuudong2.Surgery.CraftCreated".Translate(item.LabelCap, bench, target), result.bench, MessageTypeDefOf.TaskCompletion, historical: false);
+                    break;
+                case SurgeryCrafting.Outcome.Raised:
+                    Messages.Message("Yuudong2.Surgery.CraftRaised".Translate(item.LabelCap, bench, target), result.bench, MessageTypeDefOf.TaskCompletion, historical: false);
+                    break;
+                case SurgeryCrafting.Outcome.AlreadyEnough:
+                    Messages.Message("Yuudong2.Surgery.CraftExists".Translate(item.LabelCap, bench), result.bench, MessageTypeDefOf.RejectInput, historical: false);
+                    break;
+                case SurgeryCrafting.Outcome.NoRecipe:
+                    Messages.Message("Yuudong2.Surgery.CraftNoRecipe".Translate(item.LabelCap), MessageTypeDefOf.RejectInput, historical: false);
+                    break;
+                default:
+                    Messages.Message("Yuudong2.Surgery.NoBench".Translate(item.LabelCap), MessageTypeDefOf.RejectInput, historical: false);
+                    break;
             }
         }
 

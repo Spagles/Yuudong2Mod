@@ -22,6 +22,7 @@ namespace Yuudong2Test
         {
             ("features", Features_),
             ("surgery manager", Surgery),
+            ("surgery crafting", SurgeryCraftingProbe),
             ("order tools", OrderToolsProbe),
             ("gravship no range", GravshipNoRange),
             ("sleep limits", Sleep),
@@ -53,6 +54,7 @@ namespace Yuudong2Test
             ("gravship sites", GravshipSitesProbe),
             ("faction war", FactionWar),
             ("insult raid", InsultRaid),
+            ("shuttle traders", ShuttleTradersProbe),
             // 맵을 바꾸므로 항상 마지막에 둔다.
             ("gravship replace stuff", GravshipReplace),
         };
@@ -2508,6 +2510,142 @@ namespace Yuudong2Test
             int fullLegendary = onMaps.Count(th => th.TryGetQuality(out QualityCategory q) && q == QualityCategory.Legendary && th.HitPoints >= MaxNow(th) - 1);
             Check(over == 0, $"quality items on the maps: {onMaps.Count}, above max {over}, full legendary {fullLegendary}"
                 + (over == 0 ? "" : ": " + string.Join(", ", onMaps.Where(th => th.HitPoints > MaxNow(th) + 1).Take(5).Select(th => $"{th.LabelShort} {th.HitPoints}/{MaxNow(th)}"))));
+            sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
+        }
+
+        // 수술 재료 제작: 누를 때마다 지시서가 늘지 않고, 하나만 만들어 목표만 올린다.
+        private static void SurgeryCraftingProbe(StringBuilder sb)
+        {
+            int bad = 0;
+            void Check(bool ok, string text)
+            {
+                bad += ok ? 0 : 1;
+                sb.AppendLine($"{(ok ? "ok  " : "FAIL")} {text}");
+            }
+
+            Map map = Find.AnyPlayerHomeMap;
+            List<ThingDef> items = Yuudong2Mod.SurgeryManager.SurgeryPlanner.InstallRecipes.Select(r => Yuudong2Mod.SurgeryManager.SurgeryPlanner.MainItem(r)).Where(d => d != null).Distinct().ToList();
+            int BillsFor(ThingDef d) => map.listerBuildings.allBuildingsColonist.OfType<IBillGiver>().Where(g => g.BillStack != null)
+                .Sum(g => g.BillStack.Bills.Count(b => b.recipe.products != null && b.recipe.products.Any(p => p.thingDef == d)));
+            bool Makeable(ThingDef d) => Yuudong2Mod.SurgeryManager.SurgeryCrafting.RecipesMaking(d).Any(r => r.AvailableNow
+                && map.listerBuildings.allBuildingsColonist.Any(b => b is IBillGiver g && g.BillStack != null && b.def.AllRecipes.Contains(r)));
+            ThingDef item = items.FirstOrDefault(d => BillsFor(d) == 0 && Makeable(d));
+            if (map == null || item == null)
+            {
+                sb.AppendLine($"skipped: no part without a bill that a bench here can make ({items.Count} part kinds)");
+                return;
+            }
+
+            int have = Yuudong2Mod.SurgeryManager.SurgeryPlanner.CountOnMap(map, item);
+            var first = Yuudong2Mod.SurgeryManager.SurgeryCrafting.Order(map, item, have + 2);
+            Check(first.outcome == Yuudong2Mod.SurgeryManager.SurgeryCrafting.Outcome.Created && first.bill != null, $"{item.label}: first click adds a bill at {first.bench?.LabelCap}: {first.outcome}, {first.bill?.repeatMode?.defName} {first.bill?.targetCount}");
+            var again = Yuudong2Mod.SurgeryManager.SurgeryCrafting.Order(map, item, have + 2);
+            Check(again.outcome == Yuudong2Mod.SurgeryManager.SurgeryCrafting.Outcome.AlreadyEnough && again.bill == first.bill, $"second click with the same need reuses it: {again.outcome}");
+            var more = Yuudong2Mod.SurgeryManager.SurgeryCrafting.Order(map, item, have + 3);
+            Check(more.bill == first.bill && (more.outcome == Yuudong2Mod.SurgeryManager.SurgeryCrafting.Outcome.Raised || first.bill.repeatMode != BillRepeatModeDefOf.TargetCount) && (first.bill.repeatMode != BillRepeatModeDefOf.TargetCount || first.bill.targetCount == have + 3),
+                $"bigger need raises the same bill: {more.outcome}, target {first.bill?.targetCount}");
+            Check(BillsFor(item) == 1, $"bills for {item.label} on the map: {BillsFor(item)}");
+            first.bill?.billStack?.Delete(first.bill);
+            sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
+        }
+
+        // 우주 정착지 왕복선 상단: 실제로 불러 내리고, 거래 상품·사고팔기·떠나기를 본다.
+        private static void ShuttleTradersProbe(StringBuilder sb)
+        {
+            if (!ShuttleTraderUtility.Active)
+            {
+                sb.AppendLine("skipped: feature not applied (needs Royalty and Odyssey)");
+                return;
+            }
+            int bad = 0;
+            void Check(bool ok, string text)
+            {
+                bad += ok ? 0 : 1;
+                sb.AppendLine($"{(ok ? "ok  " : "FAIL")} {text}");
+            }
+            Map map = Find.Maps.FirstOrDefault(m => ShuttleTraderUtility.Applies(m));
+            if (map == null)
+            {
+                sb.AppendLine("skipped: no player settlement in space");
+                return;
+            }
+            Check(ShuttleTraderUtility.SeasonalTempForRequest(map.mapTemperature) > 0f, $"comms console caravan request ignores the {map.mapTemperature.SeasonalTemp:F0} C outside");
+
+            GameComponent_ShuttleTraders comp = GameComponent_ShuttleTraders.Instance;
+            int before = comp.visits.Count;
+            string result = ShuttleTraderUtility.StartVisit(map, new IncidentParms { target = map, forced = true });
+            sb.AppendLine("info: " + result);
+            ShuttleTraderVisit visit = comp.visits.Count > before ? comp.visits[comp.visits.Count - 1] : null;
+            Check(visit != null, "visit started");
+            if (visit == null)
+            {
+                sb.AppendLine($"FAIL: {bad + 0}");
+                return;
+            }
+            Check(visit.passengers.All(p => p.RaceProps.Humanlike), $"passengers are all people: {string.Join(", ", visit.passengers.Select(p => p.LabelShort))}");
+            Check(visit.cargoShips.Count >= 1, $"cargo shuttles: {visit.cargoShips.Count}");
+
+            int ticks = 0;
+            for (; ticks < 3000 && visit.lord == null; ticks++)
+            {
+                Find.TickManager.DoSingleTick();
+            }
+            Check(visit.lord != null, $"caravan walked out and formed a group after {ticks} ticks");
+            Pawn trader = visit.lord?.ownedPawns.FirstOrDefault(p => p.TraderKind != null);
+            if (trader == null)
+            {
+                GameComponent_ShuttleTraders.Depart(visit);
+                comp.visits.Remove(visit);
+                sb.AppendLine($"FAIL: {bad}");
+                return;
+            }
+            Check(visit.cargoShips.All(s => s.shipThing != null && s.shipThing.Spawned) && visit.passengerShip.shipThing.Spawned,
+                $"shuttle at {visit.passengerShip.shipThing.Position}, cargo at {string.Join(", ", visit.cargoShips.Select(s => s.shipThing?.Position.ToString() ?? "-"))}");
+            List<Pawn> exposed = visit.lord.ownedPawns.Where(p => p.ConcernedByVacuum && p.GetStatValue(StatDefOf.VacuumResistance) < 0.5f).ToList();
+            Check(exposed.Count == 0, $"everyone who needs it wears vacuum gear; without: {string.Join(", ", exposed.Select(p => $"{p.LabelShort} [{p.def.defName}] {p.GetStatValue(StatDefOf.VacuumResistance):P0}: {string.Join("/", p.apparel?.WornApparel.Select(a => a.def.defName) ?? Enumerable.Empty<string>())}"))}");
+            List<Thing> cargo = visit.cargoShips.SelectMany(s => s.TransporterComp.innerContainer).ToList();
+            List<Thing> goods = trader.trader.Goods.ToList();
+            Check(cargo.Count > 0 && cargo.All(goods.Contains), $"trade goods include the cargo shuttles' {cargo.Count} stacks ({goods.Count} goods)");
+
+            Pawn negotiator = map.mapPawns.FreeColonistsSpawned.FirstOrDefault();
+            Thing sold = ThingMaker.MakeThing(ThingDefOf.Steel);
+            sold.stackCount = 7;
+            GenSpawn.Spawn(sold, trader.Position, map);
+            trader.trader.GiveSoldThingToTrader(sold, 7, negotiator);
+            Check(visit.cargoShips.Any(s => s.TransporterComp.innerContainer.Any(t => t.def == ThingDefOf.Steel)), "steel sold by the colony is loaded into a cargo shuttle");
+            Thing ware = cargo.FirstOrDefault(t => !(t is Pawn) && t.def != ThingDefOf.Steel);
+            if (ware != null)
+            {
+                string label = ware.LabelShort;
+                trader.trader.GiveSoldThingToPlayer(ware, 1, negotiator);
+                Thing placed = map.listerThings.ThingsOfDef(ware.def).FirstOrDefault(t => t.Spawned && t.Position.InHorDistOf(trader.Position, 6f));
+                Check(placed != null, $"bought {label} lies next to the trader: {placed?.Position.ToString() ?? "not found"}");
+                placed?.Destroy();
+            }
+
+            trader.mindState.traderDismissed = true;
+            int leaveTicks = 0;
+            for (; leaveTicks < 8000 && comp.visits.Contains(visit); leaveTicks++)
+            {
+                Find.TickManager.DoSingleTick();
+            }
+            Check(!comp.visits.Contains(visit), $"dismissed caravan boarded and the ships left after {leaveTicks} ticks");
+            if (comp.visits.Contains(visit))
+            {
+                CompTransporter t = visit.passengerShip.TransporterComp;
+                sb.AppendLine($"info: lord toil {visit.lord?.CurLordToil?.GetType().Name}, shuttle loading {t?.LoadingInProgressOrReadyToLaunch}, aboard {t?.innerContainer.Count}; pawns: "
+                    + string.Join("; ", visit.lord.ownedPawns.Select(p => $"{p.LabelShort} spawned {p.Spawned} at {p.PositionHeld} duty {p.mindState?.duty?.def?.defName} job {p.CurJobDef?.defName} reach {(p.Spawned ? p.CanReach(visit.passengerShip.shipThing, PathEndMode.Touch, Danger.Deadly).ToString() : "-")}")));
+            }
+            for (int i = 0; i < 400; i++)
+            {
+                Find.TickManager.DoSingleTick();
+            }
+            Check(!visit.AllShips.Any(s => s.shipThing != null && s.shipThing.Spawned), "no shuttle is left on the map");
+            if (comp.visits.Contains(visit))
+            {
+                GameComponent_ShuttleTraders.Depart(visit);
+                comp.visits.Remove(visit);
+            }
             sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
         }
 

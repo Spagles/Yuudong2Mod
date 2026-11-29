@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+  <!-- 왕복선 상단의 화물 왕복선. 사람은 타지 않고 상품만 싣는다. 바닐라 왕복선보다 크고 훨씬 많이 싣는다. 그림은 왕복선 그림을 크게 쓴다. -->
+  <ThingDef ParentName="ShuttleBase">
+    <defName>Yuudong2_CargoShuttle</defName>
+    <label>cargo shuttle</label>
+    <description>A large unmanned cargo shuttle used by trade caravans that visit settlements in orbit. It carries the traders' goods; they stay aboard until bought.</description>
+    <size>(9,5)</size>
+    <graphicData>
+      <texPath>Things/Building/Misc/Shuttle</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+      <drawSize>(10.8,5.4)</drawSize>
+      <color>(128,138,150)</color>
+      <shadowData>
+        <volume>(7.4, 1.0, 3.2)</volume>
+        <offset>(0, 0, -0.2)</offset>
+      </shadowData>
+    </graphicData>
+    <statBases>
+      <MaxHitPoints>3000</MaxHitPoints>
+    </statBases>
+    <interactionCellOffset>(0, 0, -3)</interactionCellOffset>
+    <killedLeavings Inherit="False">
+      <Plasteel>150</Plasteel>
+      <Uranium>100</Uranium>
+      <ChunkSlagSteel>10</ChunkSlagSteel>
+      <ComponentIndustrial>10</ComponentIndustrial>
+    </killedLeavings>
+    <comps Inherit="False">
+      <li Class="CompProperties_Shuttle" />
+      <li Class="CompProperties_Transporter">
+        <massCapacity>40000</massCapacity>
+        <max1PerGroup>true</max1PerGroup>
+        <canChangeAssignedThingsAfterStarting>true</canChangeAssignedThingsAfterStarting>
+        <showOverallStats>false</showOverallStats>
+      </li>
+      <li Class="CompProperties_AmbientSound">
+        <sound>ShuttleIdle_Ambience</sound>
+      </li>
+    </comps>
+  </ThingDef>
+
+  <ThingDef ParentName="ShuttleSkyfallerBase">
+    <defName>Yuudong2_CargoShuttleIncoming</defName>
+    <label>cargo shuttle (incoming)</label>
+    <thingClass>ShuttleIncoming</thingClass>
+    <size>(9,5)</size>
+    <graphicData>
+      <texPath>Things/Building/Misc/Shuttle</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+      <shaderType>CutoutFlying</shaderType>
+      <drawSize>(10.8,5.4)</drawSize>
+      <color>(128,138,150)</color>
+    </graphicData>
+    <skyfaller>
+      <shadowSize>(9.9,6.3)</shadowSize>
+      <anticipationSound>Shuttle_Landing</anticipationSound>
+      <anticipationSoundTicks>250</anticipationSoundTicks>
+      <ticksToImpactRange>230~280</ticksToImpactRange>
+      <angleCurve>
+        <points>
+          <li>(0,-60)</li>
+          <li>(1,-90)</li>
+        </points>
+      </angleCurve>
+      <rotationCurve>
+        <points>
+          <li>(0,20)</li>
+          <li>(0.5,4)</li>
+          <li>(0.9,-3)</li>
+          <li>(0.95,0)</li>
+        </points>
+      </rotationCurve>
+      <zPositionCurve>
+        <points>
+          <li>(0.95,2.5)</li>
+          <li>(1,0)</li>
+        </points>
+      </zPositionCurve>
+      <speedCurve>
+        <points>
+          <li>(0.6,0.6)</li>
+          <li>(0.95,0.1)</li>
+        </points>
+      </speedCurve>
+    </skyfaller>
+  </ThingDef>
+
+  <ThingDef ParentName="ShuttleSkyfallerBase">
+    <defName>Yuudong2_CargoShuttleLeaving</defName>
+    <label>cargo shuttle (leaving)</label>
+    <thingClass>FlyShipLeaving</thingClass>
+    <size>(9,5)</size>
+    <graphicData>
+      <texPath>Things/Building/Misc/Shuttle</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+      <shaderType>CutoutFlying</shaderType>
+      <drawSize>(10.8,5.4)</drawSize>
+      <color>(128,138,150)</color>
+    </graphicData>
+    <skyfaller>
+      <reversed>true</reversed>
+      <anticipationSound>Shuttle_Leaving</anticipationSound>
+      <anticipationSoundTicks>-10</anticipationSoundTicks>
+      <ticksToImpactRange>-40~-15</ticksToImpactRange>
+      <moteSpawnTime>0.05</moteSpawnTime>
+      <shadow>Things/Skyfaller/SkyfallerShadowRectangle</shadow>
+      <shadowSize>(9.9,6.3)</shadowSize>
+      <motesPerCell>1</motesPerCell>
+      <angleCurve>
+        <points>
+          <li>(0,90)</li>
+          <li>(1,70)</li>
+        </points>
+      </angleCurve>
+      <rotationCurve>
+        <points>
+          <li>(0,0)</li>
+          <li>(0.15,8)</li>
+          <li>(0.5,-4)</li>
+        </points>
+      </rotationCurve>
+      <zPositionCurve>
+        <points>
+          <li>(0,0)</li>
+          <li>(0.08,2)</li>
+        </points>
+      </zPositionCurve>
+      <speedCurve>
+        <points>
+          <li>(0,0.2)</li>
+          <li>(0.4,0.7)</li>
+        </points>
+      </speedCurve>
+    </skyfaller>
+  </ThingDef>
+
+  <TransportShipDef>
+    <defName>Yuudong2_Ship_CargoShuttle</defName>
+    <label>cargo shuttle</label>
+    <shipThing>Yuudong2_CargoShuttle</shipThing>
+    <arrivingSkyfaller>Yuudong2_CargoShuttleIncoming</arrivingSkyfaller>
+    <leavingSkyfaller>Yuudong2_CargoShuttleLeaving</leavingSkyfaller>
+    <worldObject>TravelingShuttle</worldObject>
+    <maxLaunchDistance>70</maxLaunchDistance>
+  </TransportShipDef>
+
+</Defs>

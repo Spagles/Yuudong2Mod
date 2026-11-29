@@ -69,6 +69,11 @@
   <Yuudong2.Feature.FasterBiosculpter.Desc>바이오스컬프터 포드의 모든 주기가 1일로 줄고 생체조율 유지 기간이 없어집니다. (Faster Biosculpter Pod)</Yuudong2.Feature.FasterBiosculpter.Desc>
   <Yuudong2.Feature.CaravanArrivalSpot>상단 도착 지점</Yuudong2.Feature.CaravanArrivalSpot>
   <Yuudong2.Feature.CaravanArrivalSpot.Desc>건축 &gt; 기타의 상단 도착 지점을 쓸 수 있습니다. 상단이 가장 가까운 가장자리로 들어와 그 지점에 머뭅니다. 방문 세력의 짐 동물도 정착지 문을 지나갈 수 있어, 벽 안에 둔 지점까지 들어옵니다.</Yuudong2.Feature.CaravanArrivalSpot.Desc>
+  <Yuudong2.Feature.ShuttleTraders>우주 정착지 왕복선 상단</Yuudong2.Feature.ShuttleTraders>
+  <Yuudong2.Feature.ShuttleTraders.Desc>바닐라 상단은 궤도의 정착지에 올 수 없습니다. 우주 정착지에는 4~8일마다 우호 세력(산업 시대 이상)의 상단이 왕복선으로 찾아오고, 통신기로 상단을 요청해도 왕복선으로 옵니다. 상인과 호위는 왕복선 한 대를 타고, 상품은 큰 화물 왕복선에 실려 옵니다(한 대에 40톤, 상품이 많으면 여러 대). 왕복선은 바닐라 왕복선 착륙 자리(착륙 비컨 등)에, 화물선은 그 근처 빈자리에 내립니다. 상단은 걸어 나와 상단 도착 지점(없으면 바닐라 자리)에 머물며 거래합니다. 산 물건은 상인 옆에 놓이고, 판 물건은 화물선에 실립니다. 상단이 왕복선에 다시 타면 화물선과 함께 떠납니다. 짐 동물과 판매용 동물은 진공에서 살 수 없어 오지 않습니다. 왕족·오디세이 DLC가 필요합니다.</Yuudong2.Feature.ShuttleTraders.Desc>
+  <Yuudong2.ShuttleTrader.LetterLabel>왕복선 상단: {0}의 {1}</Yuudong2.ShuttleTrader.LetterLabel>
+  <Yuudong2.ShuttleTrader.LetterText>{0}의 {1}이(가) 왕복선을 타고 찾아왔습니다. 상품은 화물 왕복선 {2}대에 실려 있습니다. 상인과 거래할 수 있습니다.</Yuudong2.ShuttleTrader.LetterText>
+  <Yuudong2.ShuttleTrader.Leaving>{0}의 상단이 왕복선으로 돌아갑니다.</Yuudong2.ShuttleTrader.Leaving>
   <Yuudong2.ArrivalSpot.Unreachable>상단이 도착 지점까지 갈 수 없어 정착지 바깥에 머뭅니다: {0}</Yuudong2.ArrivalSpot.Unreachable>
   <Yuudong2.ArrivalSpot.Reason.Blocked>지점 칸이 막혀 있습니다.</Yuudong2.ArrivalSpot.Reason.Blocked>
   <Yuudong2.ArrivalSpot.Reason.Fogged>지점이 안개에 가려 있습니다.</Yuudong2.ArrivalSpot.Reason.Fogged>
@@ -607,7 +612,7 @@
   <Yuudong2.Feature.WorkRouteOrder>청소·수확·칠하기 동선 정리</Yuudong2.Feature.WorkRouteOrder>
   <Yuudong2.Feature.WorkRouteOrder.Desc>바닐라는 주변 오물·작물·칠할 곳을 묶은 뒤 출발점에서 가까운 순서로 한 번만 정렬해서, 거리가 비슷한 양쪽을 지그재그로 오갑니다. 가까운 것부터 잇는 순서를 다듬어 이동 거리가 더 짧을 때만 순서를 바꿉니다. 직선 거리로는 바닐라보다 길어지지 않습니다.</Yuudong2.Feature.WorkRouteOrder.Desc>
   <Yuudong2.Feature.SurgeryManager>수술 관리 탭</Yuudong2.Feature.SurgeryManager>
-  <Yuudong2.Feature.SurgeryManager.Desc>우하단에 "수술 관리" 버튼을 추가합니다. 정착민마다 부위별로 달린 부품·임플란트를 이식 계획(프리셋)과 비교해 색으로 보여 주고, 부족한 수술을 버튼 하나로 예약합니다. 필요한 재료와 최적화 나노봇 진행 상태도 보여 줍니다. "건강 총괄" 탭에서는 정착민별 부상, 질병 진행도와 면역, 만성 질환, 흉터, 잃은 부위를 한 표로 봅니다. 마지막으로 연 탭을 기억합니다.</Yuudong2.Feature.SurgeryManager.Desc>
+  <Yuudong2.Feature.SurgeryManager.Desc>우하단에 "수술 관리" 버튼을 추가합니다. 정착민마다 부위별로 달린 부품·임플란트를 이식 계획(프리셋)과 비교해 색으로 보여 주고, 부족한 수술을 버튼 하나로 예약합니다. 필요한 재료와 최적화 나노봇 진행 상태도 보여 주고, 모자란 재료 칸을 누르면 작업대에 제작 지시서를 넣습니다(같은 물건 지시서가 있으면 새로 만들지 않고 목표만 올립니다). "건강 총괄" 탭에서는 정착민별 부상, 질병 진행도와 면역, 만성 질환, 흉터, 잃은 부위를 한 표로 봅니다. 마지막으로 연 탭을 기억합니다.</Yuudong2.Feature.SurgeryManager.Desc>
   <Yuudong2.Feature.OrderTools>지정 도구 모음 (AllowTool 대체)</Yuudong2.Feature.OrderTools>
   <Yuudong2.Feature.OrderTools.Desc>AllowTool 모드에서 쓰던 기능을 옮긴 것입니다. 명령 메뉴에 긴급 운반, 마무리, 비슷한 것 선택, 격자 채굴 도구를 넣고, 운반·채굴·옷 벗기기·식물 자르기 도구의 우클릭 메뉴에 맵 전체 명령을 더합니다. 소집된 정착민에게는 소집 사냥 버튼이 생기고, 금지·허용 도구 아이콘이 알아보기 쉬운 것으로 바뀝니다. 지정과 작업 종류 이름이 AllowTool과 같아서 AllowTool을 빼도 세이브의 긴급 운반 지정과 작업 우선순위가 그대로 남습니다. AllowTool이 켜져 있는 동안에는 이 기능이 꺼집니다.</Yuudong2.Feature.OrderTools.Desc>
   <Yuudong2.OrderTools.SkippedForAllowTool>[Yuudong2Mod] AllowTool이 켜져 있어서 '지정 도구 모음' 기능을 적용하지 않습니다. AllowTool을 끄면 이 기능이 대신합니다.</Yuudong2.OrderTools.SkippedForAllowTool>
@@ -712,7 +717,11 @@
   <Yuudong2.Surgery.Plan>계획</Yuudong2.Surgery.Plan>
   <Yuudong2.Surgery.Progress>완성</Yuudong2.Surgery.Progress>
   <Yuudong2.Surgery.Materials>재료</Yuudong2.Surgery.Materials>
-  <Yuudong2.Surgery.MaterialTip>{0}: 맵에 {1}개, 계획을 채우려면 {2}개 필요. 누르면 만드는 작업대로 이동합니다.</Yuudong2.Surgery.MaterialTip>
+  <Yuudong2.Surgery.MaterialTip>{0}: 맵에 {1}개, 계획을 채우려면 {2}개 필요. 모자라면 누를 때 만드는 작업대에 "목표 개수까지" 지시서를 넣습니다. 그 물건을 만드는 지시서가 이미 있으면 새로 만들지 않고 목표만 올립니다. 오른쪽 클릭하면 작업대로 이동합니다.</Yuudong2.Surgery.MaterialTip>
+  <Yuudong2.Surgery.CraftCreated>{1}에 {0} 제작 지시서를 넣었습니다: {2}개가 될 때까지 만듭니다.</Yuudong2.Surgery.CraftCreated>
+  <Yuudong2.Surgery.CraftRaised>{1}의 {0} 지시서를 다시 켜고 목표를 {2}개로 맞췄습니다.</Yuudong2.Surgery.CraftRaised>
+  <Yuudong2.Surgery.CraftExists>{1}에 이미 {0} 지시서가 있고 목표도 충분합니다.</Yuudong2.Surgery.CraftExists>
+  <Yuudong2.Surgery.CraftNoRecipe>{0}을(를) 만들 수 있는 레시피가 없습니다. 연구가 더 필요할 수 있습니다.</Yuudong2.Surgery.CraftNoRecipe>
   <Yuudong2.Surgery.NoBench>{0}을(를) 만드는 작업대가 맵에 없습니다.</Yuudong2.Surgery.NoBench>
   <Yuudong2.Surgery.Installed>달려 있는 것</Yuudong2.Surgery.Installed>
   <Yuudong2.Surgery.State.Done>완료</Yuudong2.Surgery.State.Done>

@@ -13,5 +13,7 @@
     <li IfModActiveAll="RooAndGloomy.DragonianRaceMod, hailuan.customquestframework">DragonianMix/CQF1.7</li>
     <!-- 파동 미니건과 광폭쥐 프로젝트: 랫킨 종족 모드가 있을 때만 읽는다. -->
     <li IfModActive="Solaris.RatkinRaceMod">Ratkin</li>
+    <!-- 왕복선 상단의 화물 왕복선: 왕복선(왕족 DLC)과 우주 정착지(오디세이 DLC)가 있을 때만 읽는다. -->
+    <li IfModActiveAll="Ludeon.RimWorld.Royalty, Ludeon.RimWorld.Odyssey">ShuttleTraders</li>
   </v1.7>
 </loadFolders>

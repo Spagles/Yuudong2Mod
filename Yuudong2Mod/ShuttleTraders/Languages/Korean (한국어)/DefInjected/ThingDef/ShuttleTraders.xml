@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <Yuudong2_CargoShuttle.label>화물 왕복선</Yuudong2_CargoShuttle.label>
+  <Yuudong2_CargoShuttle.description>궤도 정착지를 찾아오는 상단이 쓰는 큰 무인 화물 왕복선입니다. 상단의 상품을 싣고 오며, 팔릴 때까지 배에 실려 있습니다.</Yuudong2_CargoShuttle.description>
+  <Yuudong2_CargoShuttleIncoming.label>화물 왕복선 (착륙 중)</Yuudong2_CargoShuttleIncoming.label>
+  <Yuudong2_CargoShuttleLeaving.label>화물 왕복선 (이륙 중)</Yuudong2_CargoShuttleLeaving.label>
+</LanguageData>

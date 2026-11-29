@@ -69,6 +69,11 @@ On automatic, the melee weapon is drawn when an enemy is adjacent and the ranged
   <Yuudong2.Feature.FasterBiosculpter.Desc>All biosculpter pod cycles take 1 day and biotuning does not persist. (Faster Biosculpter Pod)</Yuudong2.Feature.FasterBiosculpter.Desc>
   <Yuudong2.Feature.CaravanArrivalSpot>Caravan arrival spot</Yuudong2.Feature.CaravanArrivalSpot>
   <Yuudong2.Feature.CaravanArrivalSpot.Desc>Enables the caravan arrival spot in Architect &gt; Misc. Trader caravans enter from the nearest map edge and wait at the spot. Visitors' pack animals can pass through colony doors, so a spot inside walls works.</Yuudong2.Feature.CaravanArrivalSpot.Desc>
+  <Yuudong2.Feature.ShuttleTraders>Shuttle traders for space settlements</Yuudong2.Feature.ShuttleTraders>
+  <Yuudong2.Feature.ShuttleTraders.Desc>Vanilla trade caravans cannot reach settlements in orbit. Every 4 to 8 days a caravan from a friendly faction (industrial or higher) visits a space settlement by shuttle, and caravans requested from the comms console come by shuttle too. The trader and guards ride one shuttle, and the goods come in large cargo shuttles (40 t each, more of them for more goods). The shuttle lands where vanilla shuttles land (landing beacons and so on) and the cargo shuttles land nearby. The caravan walks out and stays at the caravan arrival spot (or the vanilla spot) to trade. Bought items are put next to the trader and sold items go into a cargo shuttle. When the caravan boards its shuttle again, the cargo shuttles leave with it. Pack animals and animals for sale stay home, since they cannot survive vacuum. Needs Royalty and Odyssey.</Yuudong2.Feature.ShuttleTraders.Desc>
+  <Yuudong2.ShuttleTrader.LetterLabel>Shuttle trader: {1} from {0}</Yuudong2.ShuttleTrader.LetterLabel>
+  <Yuudong2.ShuttleTrader.LetterText>A {1} from {0} has arrived by shuttle. The goods are aboard {2} cargo shuttle(s). You can trade with the trader.</Yuudong2.ShuttleTrader.LetterText>
+  <Yuudong2.ShuttleTrader.Leaving>The caravan from {0} is heading back to its shuttle.</Yuudong2.ShuttleTrader.Leaving>
   <Yuudong2.ArrivalSpot.Unreachable>The caravan can't reach the arrival spot and will wait outside the colony: {0}</Yuudong2.ArrivalSpot.Unreachable>
   <Yuudong2.ArrivalSpot.Reason.Blocked>the spot is blocked.</Yuudong2.ArrivalSpot.Reason.Blocked>
   <Yuudong2.ArrivalSpot.Reason.Fogged>the spot is fogged.</Yuudong2.ArrivalSpot.Reason.Fogged>
@@ -607,7 +612,7 @@ On automatic, the melee weapon is drawn when an enemy is adjacent and the ranged
   <Yuudong2.Feature.WorkRouteOrder>Shorter cleaning, harvesting and painting routes</Yuudong2.Feature.WorkRouteOrder>
   <Yuudong2.Feature.WorkRouteOrder.Desc>Vanilla groups nearby filth, crops or paint spots and sorts them once by distance from the starting point, so pawns zigzag between targets on both sides. A nearest-first route is refined and used only when it is shorter. In straight-line distance it is never longer than vanilla.</Yuudong2.Feature.WorkRouteOrder.Desc>
   <Yuudong2.Feature.SurgeryManager>Surgery manager tab</Yuudong2.Feature.SurgeryManager>
-  <Yuudong2.Feature.SurgeryManager.Desc>Adds a "surgery" button at the bottom right. It shows each colonist's artificial parts and implants per body part, compares them with an implant plan (preset) by color, and queues the missing surgeries in one click. It also shows the materials needed and optimization nanobot progress. The "Health overview" tab lists each colonist's injuries, illness progress and immunity, chronic conditions, scars and missing parts in one table. The last opened tab is remembered.</Yuudong2.Feature.SurgeryManager.Desc>
+  <Yuudong2.Feature.SurgeryManager.Desc>Adds a "surgery" button at the bottom right. It shows each colonist's artificial parts and implants per body part, compares them with an implant plan (preset) by color, and queues the missing surgeries in one click. It also shows the materials needed and optimization nanobot progress; clicking a short material adds a crafting bill at a workbench (an existing bill for it is reused, only its target is raised). The "Health overview" tab lists each colonist's injuries, illness progress and immunity, chronic conditions, scars and missing parts in one table. The last opened tab is remembered.</Yuudong2.Feature.SurgeryManager.Desc>
   <Yuudong2.Feature.OrderTools>Order tools (replaces AllowTool)</Yuudong2.Feature.OrderTools>
   <Yuudong2.Feature.OrderTools.Desc>Selected features ported from the Allow Tool mod. Adds Haul urgently, Finish off, Select similar and Strip mine to the Orders menu, map-wide commands to the right-click menus of the Haul, Mine, Strip and Cut plants tools, a Drafted hunt toggle for drafted colonists, and clearer Forbid/Allow icons. Designation and work type names match Allow Tool, so urgent-haul designations and work priorities in a save survive removing it. Disabled while Allow Tool itself is active.</Yuudong2.Feature.OrderTools.Desc>
   <Yuudong2.OrderTools.SkippedForAllowTool>[Yuudong2Mod] Allow Tool is active, so the 'Order tools' feature is not applied. It takes over once Allow Tool is disabled.</Yuudong2.OrderTools.SkippedForAllowTool>
@@ -712,7 +717,11 @@ On automatic, the melee weapon is drawn when an enemy is adjacent and the ranged
   <Yuudong2.Surgery.Plan>Plan</Yuudong2.Surgery.Plan>
   <Yuudong2.Surgery.Progress>Done</Yuudong2.Surgery.Progress>
   <Yuudong2.Surgery.Materials>Materials</Yuudong2.Surgery.Materials>
-  <Yuudong2.Surgery.MaterialTip>{0}: {1} on the map, {2} needed for the plans. Click to go to a workbench that makes it.</Yuudong2.Surgery.MaterialTip>
+  <Yuudong2.Surgery.MaterialTip>{0}: {1} on the map, {2} needed for the plans. If short, clicking adds a "do until you have" bill at a workbench that makes it. If a bill for it already exists, no new bill is made; its target is raised instead. Right-click to go to the workbench.</Yuudong2.Surgery.MaterialTip>
+  <Yuudong2.Surgery.CraftCreated>Added a {0} bill at {1}: makes them until there are {2}.</Yuudong2.Surgery.CraftCreated>
+  <Yuudong2.Surgery.CraftRaised>Resumed the {0} bill at {1} and set its target to {2}.</Yuudong2.Surgery.CraftRaised>
+  <Yuudong2.Surgery.CraftExists>{1} already has a {0} bill with a high enough target.</Yuudong2.Surgery.CraftExists>
+  <Yuudong2.Surgery.CraftNoRecipe>No recipe can make {0}. More research may be needed.</Yuudong2.Surgery.CraftNoRecipe>
   <Yuudong2.Surgery.NoBench>No workbench on this map makes {0}.</Yuudong2.Surgery.NoBench>
   <Yuudong2.Surgery.Installed>Installed</Yuudong2.Surgery.Installed>
   <Yuudong2.Surgery.State.Done>done</Yuudong2.Surgery.State.Done>
