@@ -58,6 +58,11 @@ On automatic, the melee weapon is drawn when an enemy is adjacent and the ranged
   <Yuudong2.WeaponPair.Mode.Ranged>ranged only</Yuudong2.WeaponPair.Mode.Ranged>
   <Yuudong2.Feature.EquipmentDurability>Weapons only damaged by fire</Yuudong2.Feature.EquipmentDurability>
   <Yuudong2.Feature.EquipmentDurability.Desc>Weapons lose hit points only when burning. Equipped or lying on the ground, they take no wear, hit, weather deterioration or explosion damage. Apparel and armor wear out as in vanilla. Hit points already lost stay lost.</Yuudong2.Feature.EquipmentDurability.Desc>
+  <Yuudong2.Feature.QualityDurability>Durability by quality</Yuudong2.Feature.QualityDurability>
+  <Yuudong2.Feature.QualityDurability.Desc>Quality changes max hit points. Normal stays the same, and each step up or down adds or removes a set share (20% by default: awful x0.6 to legendary x1.8). Applies to everything with quality: weapons, apparel, furniture and so on. When max hit points change, remaining hit points are scaled the same way, so intact items stay full and worn ones stay as worn as they were.</Yuudong2.Feature.QualityDurability.Desc>
+  <Yuudong2.QualityDurability.Step>Durability change per quality step: {0}%</Yuudong2.QualityDurability.Step>
+  <Yuudong2.QualityDurability.Step.Desc>Each step away from normal quality raises or lowers max hit points by this much. Changing it rescales the remaining hit points of existing items too.</Yuudong2.QualityDurability.Step.Desc>
+  <Yuudong2.QualityDurability.Explanation>Quality ({0}): x{1}</Yuudong2.QualityDurability.Explanation>
   <Yuudong2.Feature.AllSpecialistsCanWork>Specialists can work</Yuudong2.Feature.AllSpecialistsCanWork>
   <Yuudong2.Feature.AllSpecialistsCanWork.Desc>Ideoligion roles no longer disable work types or weapons. (All Specialists Can Work)</Yuudong2.Feature.AllSpecialistsCanWork.Desc>
   <Yuudong2.Feature.FasterBiosculpter>Faster biosculpter</Yuudong2.Feature.FasterBiosculpter>
@@ -80,7 +85,7 @@ On automatic, the melee weapon is drawn when an enemy is adjacent and the ranged
   <Yuudong2.Feature.OrbitalTraderFrequency>4x orbital trader frequency</Yuudong2.Feature.OrbitalTraderFrequency>
   <Yuudong2.Feature.OrbitalTraderFrequency.Desc>Orbital traders come 4x as often under storytellers that use random incidents, such as Randy. The wait before you can call an orbital trader or a trade caravan again from the comms console is cut to a quarter as well (caravan 4 days to 1, orbital trader 15 days to 3.75). (Trading Options)</Yuudong2.Feature.OrbitalTraderFrequency.Desc>
   <Yuudong2.Feature.InsultFaction>Insult factions</Yuudong2.Feature.InsultFaction>
-  <Yuudong2.Feature.InsultFaction.Desc>Adds an insult option to comms console faction dialogs. Insulting a hostile faction brings a raid in 1 to 7 hours. (Raids For Me)</Yuudong2.Feature.InsultFaction.Desc>
+  <Yuudong2.Feature.InsultFaction.Desc>Adds an insult option to comms console faction dialogs. Insulting a hostile faction brings a raid in 1 to 7 hours. On a space map the raid uses an arrival that works in space (shuttles, drop pods) instead of walking in from the edge. Raid points never exceed the vanilla cap of 10000, even if another mod lifts it. (Raids For Me)</Yuudong2.Feature.InsultFaction.Desc>
   <Yuudong2.Feature.EpoeAiCore>EPOE persona core</Yuudong2.Feature.EpoeAiCore>
   <Yuudong2.Feature.EpoeAiCore.Desc>With EPOE-Forked, removes the AI persona core's maintenance and AI issues and keeps only its best-state bonuses.</Yuudong2.Feature.EpoeAiCore.Desc>
   <Yuudong2.Feature.DragonianGenes>Dragonian gene limits</Yuudong2.Feature.DragonianGenes>
@@ -653,7 +658,7 @@ On automatic, the melee weapon is drawn when an enemy is adjacent and the ranged
   <Yuudong2.GravshipLaunchSiteExpiry.Days>Can land again after: {0} days</Yuudong2.GravshipLaunchSiteExpiry.Days>
   <Yuudong2.GravshipLaunchSiteExpiry.Days.Desc>The launch marker disappears this long after leaving. At 0 days you can land again right away.</Yuudong2.GravshipLaunchSiteExpiry.Days.Desc>
   <Yuudong2.Feature.AnchorDeparture>Grav anchor maps close on departure</Yuudong2.Feature.AnchorDeparture>
-  <Yuudong2.Feature.AnchorDeparture.Desc>In vanilla a grav anchor keeps the map you left, and it keeps ticking. If no colonists and no other grav engine stay behind, the map is abandoned as if there were no anchor, and no launch marker is left, so you can land on that tile again right away. The anchor and everything else left on the map are lost. The map stays when you only move within the same tile or leave colonists behind.</Yuudong2.Feature.AnchorDeparture.Desc>
+  <Yuudong2.Feature.AnchorDeparture.Desc>In vanilla a grav anchor keeps the map you left, and it keeps ticking. If no colonists and no other grav engine stay behind, the map is abandoned as if there were no anchor, and no launch marker is left, so you can land on that tile again right away. The anchor and everything else left on the map are lost. The map stays when you only move within the same tile, leave colonists behind, or leave a settlement that is not just an automatic "landing site": one you renamed, or one founded without a gravship landing.</Yuudong2.Feature.AnchorDeparture.Desc>
   <Yuudong2.Feature.NoEmpBrainShock>No brain shock from EMP</Yuudong2.Feature.NoEmpBrainShock>
   <Yuudong2.Feature.NoEmpBrainShock.Desc>Brain implants hit by EMP no longer give brain shock or disorientation.</Yuudong2.Feature.NoEmpBrainShock.Desc>
   <Yuudong2.Feature.LandOverWallAttachments>Land over wall lamps</Yuudong2.Feature.LandOverWallAttachments>

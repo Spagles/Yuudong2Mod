@@ -48,6 +48,7 @@ namespace Yuudong2Mod
             WhenEnabled(Features.GloomyFurnitureFix, GloomyWorkbenchSync.Apply);
             WhenEnabled(Features.MapWideTradeBeacon, MapWideTradeBeacon.ApplyDefChanges);
             WhenEnabled(Features.EquipmentDurability, EquipmentDurabilityUtility.ApplyDefPatches);
+            WhenEnabled(Features.QualityDurability, QualityDurabilityUtility.AddStatPart);
             WhenEnabled(Features.BenchApparelRepair, ApparelRepairUtility.ApplyDefPatches);
             WhenEnabled(Features.MultiHaul, MultiLoadUtility.ApplyDriverClasses);
             WhenEnabled(Features.EnemyGravship, EngineGroupUtility.AddStatParts);

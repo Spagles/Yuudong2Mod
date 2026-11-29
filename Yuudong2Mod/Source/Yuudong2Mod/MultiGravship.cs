@@ -280,11 +280,7 @@ namespace Yuudong2Mod
         {
             foreach (StatDef stat in new[] { StatDefOf.SubstructureSupport, StatDefOf.GravshipRange })
             {
-                stat.parts = stat.parts ?? new List<StatPart>();
-                if (!stat.parts.Any(p => p is StatPart_EngineGroup))
-                {
-                    stat.parts.Add(new StatPart_EngineGroup { parentStat = stat });
-                }
+                StatPartUtility.Add(stat, new StatPart_EngineGroup());
             }
         }
 

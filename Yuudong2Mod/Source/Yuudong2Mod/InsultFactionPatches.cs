@@ -7,13 +7,16 @@ namespace Yuudong2Mod
 {
     // Raids For Me 포팅. 통신기 세력 대화에 "모욕하기"를 추가하고, 적대 세력이면 습격을 부른다.
     // 원본 기본 설정값(습격 확률 100%, 호감도 1~15 감소, 1~8시간 뒤 습격, 낮은 확률로 드롭 포드)을 쓴다.
-    internal static class InsultFactionUtility
+    public static class InsultFactionUtility
     {
         private const int MaxGoodwillLoss = 15;
         private const int MinRaidDelayHours = 1;
         private const int MaxRaidDelayHours = 8;
         private const float AirDropChance = 0.05f;
         private const float CenterDropChance = 0.25f;
+
+        // 바닐라 위협 점수 상한. 다른 모드가 상한을 풀어 두면 부자 정착지에는 적 수백 명이 한꺼번에 생겨 게임이 한참 멈춘다.
+        private const float MaxRaidPoints = 10000f;
 
         public static DiaOption MakeOption(Pawn negotiator, Faction faction)
         {
@@ -41,31 +44,44 @@ namespace Yuudong2Mod
                 return;
             }
 
-            Map map = negotiator.Map;
+            IncidentParms parms = MakeRaidParms(negotiator.Map, faction, out int delayTicks, out bool dropPod);
+            string raidText = dropPod
+                ? "Yuudong2.Insult.RaidDropPod".Translate(leader.LabelCap, faction.Name)
+                : "Yuudong2.Insult.RaidDelayed".Translate(leader.LabelCap, faction.Name, delayTicks.ToStringTicksToPeriodVerbose());
+
+            Messages.Message(insultText + " " + raidText, MessageTypeDefOf.NegativeEvent, false);
+            Find.Storyteller.incidentQueue.Add(IncidentDefOf.RaidEnemy, Find.TickManager.TicksGame + delayTicks, parms, 240000);
+            InsultFactionComponent.Instance?.SetCooldown(faction, Find.TickManager.TicksGame + delayTicks);
+        }
+
+        // 우주 맵에는 걸어 들어올 가장자리가 없다. 걸어 들어오기로 못 박으면 적이 진공 한가운데 갑자기 나타나므로,
+        // 우주에서는 도착 방식을 비워 두어 바닐라가 우주에서 쓸 수 있는 방식(셔틀, 드롭 포드 등)을 고르게 한다.
+        public static IncidentParms MakeRaidParms(Map map, Faction faction, out int delayTicks, out bool dropPod)
+        {
             IncidentParms parms = StorytellerUtility.DefaultParmsNow(IncidentCategoryDefOf.ThreatBig, map);
             parms.forced = true;
             parms.faction = faction;
             parms.raidStrategy = RaidStrategyDefOf.ImmediateAttack;
             parms.target = map;
+            parms.points = UnityEngine.Mathf.Min(parms.points, MaxRaidPoints);
 
-            int delayTicks;
-            string raidText;
-            if (faction.def.techLevel >= TechLevel.Industrial && Rand.Chance(AirDropChance))
+            dropPod = faction.def.techLevel >= TechLevel.Industrial && Rand.Chance(AirDropChance);
+            if (dropPod)
             {
                 parms.raidArrivalMode = Rand.Chance(CenterDropChance) ? PawnsArrivalModeDefOf.CenterDrop : PawnsArrivalModeDefOf.EdgeDrop;
                 delayTicks = 0;
-                raidText = "Yuudong2.Insult.RaidDropPod".Translate(leader.LabelCap, faction.Name);
             }
             else
             {
-                parms.raidArrivalMode = PawnsArrivalModeDefOf.EdgeWalkIn;
+                parms.raidArrivalMode = InSpace(map) ? null : PawnsArrivalModeDefOf.EdgeWalkIn;
                 delayTicks = Rand.RangeInclusive(MinRaidDelayHours, MaxRaidDelayHours - 1) * GenDate.TicksPerHour;
-                raidText = "Yuudong2.Insult.RaidDelayed".Translate(leader.LabelCap, faction.Name, delayTicks.ToStringTicksToPeriodVerbose());
             }
+            return parms;
+        }
 
-            Messages.Message(insultText + " " + raidText, MessageTypeDefOf.NegativeEvent, false);
-            Find.Storyteller.incidentQueue.Add(IncidentDefOf.RaidEnemy, Find.TickManager.TicksGame + delayTicks, parms, 240000);
-            InsultFactionComponent.Instance?.SetCooldown(faction, Find.TickManager.TicksGame + delayTicks);
+        public static bool InSpace(Map map)
+        {
+            return map.Tile.Valid && map.Tile.LayerDef.isSpace;
         }
     }
 

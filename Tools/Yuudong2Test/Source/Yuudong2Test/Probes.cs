@@ -45,12 +45,14 @@ namespace Yuudong2Test
             ("no emp brain shock", NoEmpBrainShock),
             ("land over wall lamps", LandOverWallLamps),
             ("stack limit", StackLimit),
+            ("quality durability", QualityDurability),
             ("policy weapons", PolicyWeapons),
             ("pulse minigun", PulseMinigun),
             ("weapon auto equip", WeaponAutoEquip),
             ("trader request cooldown", TraderRequestCooldownProbe),
             ("gravship sites", GravshipSitesProbe),
             ("faction war", FactionWar),
+            ("insult raid", InsultRaid),
             // 맵을 바꾸므로 항상 마지막에 둔다.
             ("gravship replace stuff", GravshipReplace),
         };
@@ -1353,6 +1355,97 @@ namespace Yuudong2Test
             }
         }
 
+        // 모욕해서 부른 습격: 땅 위에서는 걸어 들어오고, 우주에서는 바닐라가 우주에서 쓸 수 있는 도착 방식을 고른다. 습격을 실제로 일으켜 걸린 시간을 잰다.
+        private static void InsultRaid(StringBuilder sb)
+        {
+            if (!Yuudong2Mod.Yuudong2Mod.AppliedFeatures.Contains(Features.InsultFaction))
+            {
+                sb.AppendLine("skipped: feature not applied");
+                return;
+            }
+
+            int bad = 0;
+            void Check(bool ok, string text)
+            {
+                bad += ok ? 0 : 1;
+                sb.AppendLine($"{(ok ? "ok  " : "FAIL")} {text}");
+            }
+
+            IncidentParms Walking(Map m, Faction f)
+            {
+                for (int i = 0; i < 200; i++)
+                {
+                    IncidentParms p = InsultFactionUtility.MakeRaidParms(m, f, out int _, out bool dropPod);
+                    if (!dropPod)
+                    {
+                        return p;
+                    }
+                }
+                return null;
+            }
+
+            Faction hostile = Find.FactionManager.AllFactionsVisible.Where(f => !f.IsPlayer && f.HostileTo(Faction.OfPlayer) && !f.def.hidden && f.leader != null && f.def.humanlikeFaction)
+                .OrderByDescending(f => f.def.techLevel).FirstOrDefault();
+            if (hostile == null)
+            {
+                sb.AppendLine("skipped: no hostile faction");
+                return;
+            }
+
+            Map ground = Find.Maps.FirstOrDefault(m => m.IsPlayerHome && !InsultFactionUtility.InSpace(m));
+            if (ground != null)
+            {
+                Check(Walking(ground, hostile)?.raidArrivalMode == PawnsArrivalModeDefOf.EdgeWalkIn, $"ground map {ground}: raid walks in from the edge");
+            }
+
+            Map space = Find.Maps.FirstOrDefault(m => m.IsPlayerHome && InsultFactionUtility.InSpace(m));
+            if (space == null)
+            {
+                sb.AppendLine("skipped space: no player map in space");
+                sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
+                return;
+            }
+
+            IncidentParms parms = Walking(space, hostile);
+            Check(parms != null && parms.raidArrivalMode == null, $"space map {space}: arrival mode left for vanilla to pick ({parms?.raidArrivalMode?.defName ?? "none"})");
+            if (parms == null)
+            {
+                sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
+                return;
+            }
+
+            float pointsBefore = parms.points;
+            HashSet<Pawn> before = new HashSet<Pawn>(space.mapPawns.AllPawnsSpawned);
+            System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+            bool fired = IncidentDefOf.RaidEnemy.Worker.TryExecute(parms);
+            long fireMs = watch.ElapsedMilliseconds;
+            List<Pawn> raiders = space.mapPawns.AllPawnsSpawned.Where(p => !before.Contains(p) && p.Faction == hostile).ToList();
+            sb.AppendLine($"info: raid by {hostile.Name} ({hostile.def.techLevel}), {pointsBefore:F0} -> {parms.points:F0} points (vanilla default now {StorytellerUtility.DefaultThreatPointsNow(space):F0}), arrival {parms.raidArrivalMode?.defName ?? "none"}, {raiders.Count} raiders on the map right away, fired in {fireMs} ms");
+            Check(fired, "raid fired");
+            Check(pointsBefore <= 10000f, $"raid points capped at the vanilla maximum: {pointsBefore:F0}");
+            Check(parms.raidArrivalMode != PawnsArrivalModeDefOf.EdgeWalkIn, $"space raid does not walk in: {parms.raidArrivalMode?.defName ?? "none"}");
+
+            watch.Restart();
+            int ticks = 600;
+            for (int i = 0; i < ticks; i++)
+            {
+                Find.TickManager.DoSingleTick();
+            }
+            double tps = ticks / Math.Max(0.001, watch.Elapsed.TotalSeconds);
+            List<Pawn> arrived = space.mapPawns.AllPawnsSpawned.Where(p => !before.Contains(p) && p.Faction == hostile).ToList();
+            sb.AppendLine($"info: after {ticks} ticks ({watch.ElapsedMilliseconds} ms, {tps:F0} TPS) {arrived.Count} raiders on the map");
+            Check(fireMs < 5000 && watch.ElapsedMilliseconds < 30000, "no long stall firing the raid or right after it");
+
+            foreach (Pawn p in space.mapPawns.AllPawns.Where(p => !before.Contains(p) && p.Faction == hostile).ToList())
+            {
+                if (!p.Destroyed)
+                {
+                    p.Destroy();
+                }
+            }
+            sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
+        }
+
         // 동맹 세력에게 상단·궤도 상선을 부르는 메뉴를 만들어, 줄어든 대기 시간 안팎에서 켜지고 꺼지는지, 마지막 요청 시각이 그대로인지 본다.
         private static void TraderRequestCooldownProbe(StringBuilder sb)
         {
@@ -1481,9 +1574,16 @@ namespace Yuudong2Test
                 Settlement outpost = SettleUtility.AddNewHome(tile, Faction.OfPlayer);
                 Map map = GetOrGenerateMapUtility.GetOrGenerateMap(tile, new IntVec3(50, 1, 50), null);
                 GenSpawn.Spawn(ThingMaker.MakeThing(ThingDefOf.GravAnchor), map.Center, map);
+                // 빈 타일에 내리면 바닐라가 붙이는 이름. 이 이름 그대로인 정착지만 버린다.
+                outpost.Name = "GravshipLandingSite".Translate("Test ship").CapitalizeFirst();
+                outpost.namedByPlayer = true;
+                string landingName = outpost.Name;
+                outpost.Name = "붉은제육기사단";
+                Check(!Prepare(map, tile, home.Tile).Valid && t.Field("mapHasGravAnchor").GetValue<bool>(), $"settlement renamed by the player ({outpost.Name}) is kept");
+                outpost.Name = landingName;
                 PlanetTile left = Prepare(map, tile, home.Tile);
                 bool anchorCleared = !t.Field("mapHasGravAnchor").GetValue<bool>();
-                Check(left == tile && anchorCleared, $"empty map with an anchor, flying elsewhere: map is abandoned ({left == tile}, anchor flag cleared {anchorCleared})");
+                Check(left == tile && anchorCleared, $"empty landing site ({landingName}) with an anchor, flying elsewhere: map is abandoned ({left == tile}, anchor flag cleared {anchorCleared})");
                 Check(!Prepare(map, tile, tile).Valid && t.Field("mapHasGravAnchor").GetValue<bool>(), "moving within the same tile keeps the map");
                 Check(!Prepare(home, home.Tile, tile).Valid, "home map (colonists and a grav engine stay) is kept");
                 Find.WorldObjects.Remove(outpost);
@@ -2348,6 +2448,61 @@ namespace Yuudong2Test
                     }
                 }
             }
+            sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
+        }
+
+        // 품질별 내구도: 보통은 그대로, 단계마다 정한 비율로 늘고 준다. 새 물건은 품질이 정해진 뒤에도 가득 차 있고, 상한 정도는 비율로 지켜진다.
+        private static void QualityDurability(StringBuilder sb)
+        {
+            if (!QualityDurabilityUtility.Active)
+            {
+                sb.AppendLine("skipped: feature not applied");
+                return;
+            }
+
+            int bad = 0;
+            void Check(bool ok, string text)
+            {
+                bad += ok ? 0 : 1;
+                sb.AppendLine($"{(ok ? "ok  " : "FAIL")} {text}");
+            }
+
+            int step = QualityDurabilityUtility.EffectiveStep;
+            sb.AppendLine($"info: {step}% per step: " + string.Join(", ", ((QualityCategory[])Enum.GetValues(typeof(QualityCategory))).Select(q => $"{q} x{QualityDurabilityUtility.Factor(q, step):0.##}")));
+            Check(Mathf.Approximately(QualityDurabilityUtility.Factor(QualityCategory.Normal, step), 1f), "normal quality keeps vanilla durability");
+
+            ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail("Gun_Revolver") ?? ThingDefOf.MeleeWeapon_Knife;
+            float MaxNow(Thing th) => th.GetStatValue(StatDefOf.MaxHitPoints);
+            Thing Make(QualityCategory q)
+            {
+                Thing th = ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
+                th.TryGetComp<CompQuality>().SetQuality(q, ArtGenerationContext.Colony);
+                return th;
+            }
+            Thing normal = Make(QualityCategory.Normal);
+            Thing legendary = Make(QualityCategory.Legendary);
+            Thing awful = Make(QualityCategory.Awful);
+            float baseMax = MaxNow(normal);
+            sb.AppendLine($"info: max hit points parts: {string.Join(", ", StatDefOf.MaxHitPoints.parts?.Select(pt => pt.GetType().Name) ?? Enumerable.Empty<string>())}; worker {StatDefOf.MaxHitPoints.Worker.GetType().Name}, immutable {StatDefOf.MaxHitPoints.immutable}");
+            sb.AppendLine("info: legendary explanation: " + StatDefOf.MaxHitPoints.Worker.GetExplanationFull(StatRequest.For(legendary), ToStringNumberSense.Absolute, MaxNow(legendary)).Replace("\n", " | "));
+            Check(Mathf.Abs(MaxNow(legendary) - Mathf.Round(baseMax * QualityDurabilityUtility.Factor(QualityCategory.Legendary, step))) <= 1f && Mathf.Abs(MaxNow(awful) - Mathf.Round(baseMax * QualityDurabilityUtility.Factor(QualityCategory.Awful, step))) <= 1f,
+                $"{def.label} max hit points: awful {MaxNow(awful)}, normal {baseMax}, legendary {MaxNow(legendary)}");
+            Check(normal.HitPoints == Mathf.RoundToInt(baseMax) && Math.Abs(legendary.HitPoints - MaxNow(legendary)) <= 1 && Math.Abs(awful.HitPoints - MaxNow(awful)) <= 1,
+                $"new items start full once quality is set: awful {awful.HitPoints}, normal {normal.HitPoints}, legendary {legendary.HitPoints}");
+
+            legendary.HitPoints = Mathf.RoundToInt(MaxNow(legendary) / 2f);
+            legendary.TryGetComp<CompQuality>().SetQuality(QualityCategory.Good, ArtGenerationContext.Colony);
+            Check(Math.Abs(legendary.HitPoints - MaxNow(legendary) / 2f) <= 1f, $"half-worn item stays half worn when its quality changes: {legendary.HitPoints}/{MaxNow(legendary)}");
+            QualityDurabilityUtility.Rescale(legendary, QualityDurabilityUtility.Factor(QualityCategory.Good, step), 1f);
+            Check(Math.Abs(legendary.HitPoints - baseMax / 2f) <= 1f, $"turning the factor back to 1 keeps the share: {legendary.HitPoints}/{baseMax}");
+
+            int applied = Traverse.Create(Current.Game.GetComponent<GameComponent_QualityDurability>()).Field("appliedStep").GetValue<int>();
+            Check(applied == step, $"save remembers the step its hit points are scaled to: {applied}");
+            List<Thing> onMaps = Find.Maps.SelectMany(m => m.listerThings.AllThings).Where(th => th.def.useHitPoints && th.TryGetQuality(out QualityCategory _)).ToList();
+            int over = onMaps.Count(th => th.HitPoints > MaxNow(th) + 1);
+            int fullLegendary = onMaps.Count(th => th.TryGetQuality(out QualityCategory q) && q == QualityCategory.Legendary && th.HitPoints >= MaxNow(th) - 1);
+            Check(over == 0, $"quality items on the maps: {onMaps.Count}, above max {over}, full legendary {fullLegendary}"
+                + (over == 0 ? "" : ": " + string.Join(", ", onMaps.Where(th => th.HitPoints > MaxNow(th) + 1).Take(5).Select(th => $"{th.LabelShort} {th.HitPoints}/{MaxNow(th)}"))));
             sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
         }
 

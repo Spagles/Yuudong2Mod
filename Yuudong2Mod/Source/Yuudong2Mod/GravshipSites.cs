@@ -89,7 +89,7 @@ namespace Yuudong2Mod
     }
 
     // 바닐라는 중력 닻이 있으면 떠난 맵을 그대로 남겨서 계속 틱이 돈다. 닻은 그 자리에 바로 다시 내려오려고 짓는 것이므로,
-    // 남는 정착민도 다른 중력 엔진도 없으면 닻 없이 떠날 때처럼 맵을 버리되 발진지 표시는 남기지 않아 바로 다시 착륙할 수 있게 한다.
+    // 남는 정착민도 다른 중력 엔진도 없고 이름 붙인 정착지도 아니면 닻 없이 떠날 때처럼 맵을 버리되 발진지 표시는 남기지 않아 바로 다시 착륙할 수 있게 한다.
     // 같은 타일 안에서 자리만 옮길 때는 그 맵에 다시 내리므로 그대로 둔다.
     public static class AnchorDepartureUtility
     {
@@ -107,8 +107,34 @@ namespace Yuudong2Mod
 
         public static bool ShouldLeaveMap(Map map, PlanetTile takeoffTile, PlanetTile landingTile)
         {
-            return map != null && takeoffTile != landingTile && !map.mapPawns.AnyColonistSpawned
+            return map != null && takeoffTile != landingTile && !map.mapPawns.AnyColonistSpawned && !KeptSettlement(map.Parent)
                 && !map.listerThings.ThingsOfDef(ThingDefOf.GravEngine).Any(e => e.Spawned && e.Faction == Faction.OfPlayer);
+        }
+
+        // 정착지는 남긴다. 중력선이 빈 타일에 내리면 바닐라가 "(배 이름) 착륙 지점"이라는 이름을 붙이는데, 그 이름 그대로인 곳만 잠깐 들른 곳으로 보고 버린다.
+        // 플레이어가 이름을 바꾼 곳과 처음 정착지처럼 착륙으로 생기지 않은 정착지는 남긴다.
+        public static bool KeptSettlement(MapParent parent)
+        {
+            return parent is Settlement settlement && !IsLandingSiteName(settlement.Name);
+        }
+
+        public static bool IsLandingSiteName(string name)
+        {
+            if (name.NullOrEmpty())
+            {
+                return false;
+            }
+            const string Marker = "\u0001";
+            string pattern = "GravshipLandingSite".Translate(Marker).ToString();
+            int at = pattern.IndexOf(Marker, System.StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return false;
+            }
+            string prefix = pattern.Substring(0, at);
+            string suffix = pattern.Substring(at + Marker.Length);
+            return name.Length > prefix.Length + suffix.Length
+                && name.StartsWith(prefix, System.StringComparison.OrdinalIgnoreCase) && name.EndsWith(suffix, System.StringComparison.OrdinalIgnoreCase);
         }
 
         // 버릴 맵이면 닻이 없던 것으로 돌리고 그 타일을 돌려준다. 바닐라가 맵을 버린 뒤 그 타일의 발진지 표시를 지운다.
