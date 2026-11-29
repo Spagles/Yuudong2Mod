@@ -33,6 +33,7 @@ namespace Yuudong2Test
             ("egg sac targeting", EggSacTargeting),
             ("bench apparel repair", BenchApparelRepair),
             ("bench weapon repair", BenchWeaponRepair),
+            ("repair diagnosis", RepairDiagnosis),
             ("litter decay", LitterDecay),
             ("multi haul", MultiHaul),
             ("multi load", MultiLoad),
@@ -57,6 +58,7 @@ namespace Yuudong2Test
             ("faction war", FactionWar),
             ("insult raid", InsultRaid),
             ("shuttle traders", ShuttleTradersProbe),
+            ("space support", SpaceSupportProbe),
             // 맵을 바꾸므로 항상 마지막에 둔다.
             ("gravship replace stuff", GravshipReplace),
         };
@@ -485,6 +487,48 @@ namespace Yuudong2Test
             }
 
             sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
+        }
+
+        // 실제 세이브의 정착민마다 수선하러 가지 않는 이유를 적는다(검사가 아니라 진단). 아무것도 바꾸기 전에 먼저 돈다.
+        private static void RepairDiagnosis(StringBuilder sb)
+        {
+            Dictionary<int, int> waits = Traverse.Create(typeof(JobGiver_RepairApparel)).Field("nextTryTick").GetValue<Dictionary<int, int>>();
+            JobGiver_RepairApparel giver = new JobGiver_RepairApparel();
+            int now = Find.TickManager.TicksGame;
+            foreach (Map map in Find.Maps.Where(m => m.IsPlayerHome))
+            {
+                foreach (Thing bench in ApparelRepairUtility.BenchDefs.SelectMany(d => map.listerThings.ThingsOfDef(d)))
+                {
+                    CompApparelRepair c = bench.TryGetComp<CompApparelRepair>();
+                    sb.AppendLine($"bench {map}: {bench.def.defName} at {bench.Position} kind {c?.Kind} state {c?.State} usable {c?.Usable} faction {bench.Faction?.Name} forbidden {bench.IsForbidden(Faction.OfPlayer)}");
+                }
+                Pawn sample = map.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => !p.Downed);
+                foreach (ThingDef mat in new[] { ThingDefOf.Steel, ThingDefOf.Plasteel, ThingDefOf.Uranium })
+                {
+                    List<Thing> all = map.listerThings.ThingsOfDef(mat);
+                    sb.AppendLine($"material {mat.defName}: stacks {all.Count}, total {all.Sum(x => x.stackCount)}, spawned {all.Where(x => x.Spawned).Sum(x => x.stackCount)}, forbidden {all.Where(x => x.IsForbidden(Faction.OfPlayer)).Sum(x => x.stackCount)}"
+                        + (sample == null ? "" : $", usable by {sample.LabelShort} {all.Where(x => ApparelRepairUtility.CanUseMaterial(sample, x)).Sum(x => x.stackCount)}, reservable {all.Where(x => sample.CanReserve(x)).Sum(x => x.stackCount)}, reachable {all.Where(x => sample.CanReach(x, Verse.AI.PathEndMode.ClosestTouch, Danger.Some)).Sum(x => x.stackCount)}")
+                        + $", in holders: {string.Join(", ", all.Where(x => !x.Spawned).Select(x => x.ParentHolder?.GetType().Name).Distinct())}, resource counter {map.resourceCounter.GetCount(mat)}");
+                }
+                foreach (Pawn pawn in map.mapPawns.FreeColonistsSpawned)
+                {
+                    List<string> lowest = pawn.apparel?.WornApparel.OrderBy(a => ApparelRepairUtility.HitPointsFraction(a)).Take(2)
+                        .Select(a => $"{a.def.defName} {a.HitPoints}/{a.MaxHitPoints} needs {ApparelRepairUtility.NeedsRepair(pawn, a)}").ToList() ?? new List<string>();
+                    bool apparel = ApparelRepairUtility.AnyNeedsRepair(pawn, RepairKind.Apparel);
+                    bool weapon = ApparelRepairUtility.AnyNeedsRepair(pawn, RepairKind.Weapon);
+                    int wait = waits != null && waits.TryGetValue(pawn.thingIDNumber, out int next) ? next - now : 0;
+                    float priority = giver.GetPriority(pawn);
+                    CompApparelRepair freeApparel = ApparelRepairUtility.FindFreeBench(pawn, RepairKind.Apparel);
+                    string plan = "-";
+                    if (apparel && freeApparel != null)
+                    {
+                        Dictionary<ThingDef, int> need = new Dictionary<ThingDef, int>();
+                        List<Thing> items = ApparelRepairUtility.PlanRepair(pawn, RepairKind.Apparel, d => freeApparel.CountContained(d) + map.listerThings.ThingsOfDef(d).Where(x => ApparelRepairUtility.CanUseMaterial(pawn, x)).Sum(x => x.stackCount), need);
+                        plan = $"{items.Count} item(s), materials {string.Join(", ", need.Select(n => n.Key.defName + " x" + n.Value))}";
+                    }
+                    sb.AppendLine($"{pawn.LabelShort}: job {pawn.CurJobDef?.defName}, apparel needs {apparel}, weapons need {weapon}, waiting {wait} ticks, priority {priority}, holding {ApparelRepairUtility.BenchHolding(pawn)?.parent.def.defName ?? "none"}, free apparel bench {freeApparel?.parent.def.defName ?? "none"}, plan {plan} | worst: {string.Join("; ", lowest)}");
+                }
+            }
         }
 
         // 무기 수선: 단조대·기계 작업대에서 든 무기와 보조 무기를 고치고, 든 무기는 다시 손에, 보조 무기는 소지품에 돌려준다. 맡긴 동안 다른 무기를 찾아 들지 않는다.
@@ -2682,6 +2726,109 @@ namespace Yuudong2Test
                 $"bigger need raises the same bill: {more.outcome}, target {first.bill?.targetCount}");
             Check(BillsFor(item) == 1, $"bills for {item.label} on the map: {BillsFor(item)}");
             first.bill?.billStack?.Delete(first.bill);
+            sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
+        }
+
+        // 우주 정착지 방문·지원: 왕복선 방문객, 군사 지원 요청의 온도 검사, 우주에 연 퀘스트, 떠나려다 막힌 손님 데려가기.
+        private static void SpaceSupportProbe(StringBuilder sb)
+        {
+            if (!ShuttleTraderUtility.Active)
+            {
+                sb.AppendLine("skipped: feature not applied");
+                return;
+            }
+            int bad = 0;
+            void Check(bool ok, string text)
+            {
+                bad += ok ? 0 : 1;
+                sb.AppendLine($"{(ok ? "ok  " : "FAIL")} {text}");
+            }
+            Map map = Find.Maps.FirstOrDefault(m => ShuttleTraderUtility.Applies(m));
+            if (map == null)
+            {
+                sb.AppendLine("skipped: no player settlement in space");
+                return;
+            }
+
+            Patches aidPatches = Harmony.GetPatchInfo(AccessTools.Method(typeof(FactionDialogMaker), "RequestMilitaryAidOption"));
+            Check(aidPatches != null && aidPatches.Transpilers.Any(x => x.owner == "yuudong2.yuudong2mod"), "military aid request ignores the outside temperature in space");
+
+            foreach (string name in ShuttleTraderUtility.SpaceQuests)
+            {
+                QuestScriptDef quest = DefDatabase<QuestScriptDef>.GetNamedSilentFail(name);
+                if (quest == null)
+                {
+                    sb.AppendLine($"info: {name} not loaded");
+                    continue;
+                }
+                bool canRun;
+                try
+                {
+                    canRun = quest.CanRun(StorytellerUtility.DefaultThreatPointsNow(map), map);
+                }
+                catch (Exception e)
+                {
+                    canRun = false;
+                    sb.AppendLine($"info: {name} CanRun threw {e.GetType().Name}: {e.Message}");
+                }
+                Check(quest.canOccurOnAllPlanetLayers, $"{name} is open on the orbit layer; can generate for the space settlement now: {canRun}");
+            }
+
+            GameComponent_ShuttleTraders comp = GameComponent_ShuttleTraders.Instance;
+            int before = comp.visits.Count;
+            ShuttleTraderUtility.StartVisitors(map, new IncidentParms { target = map, forced = true }, out string report);
+            sb.AppendLine("info: " + report);
+            ShuttleTraderVisit visit = comp.visits.Count > before ? comp.visits[comp.visits.Count - 1] : null;
+            Check(visit != null && visit.visitors && visit.cargoShips.Count == 0, "visitors started, no cargo shuttle");
+            if (visit != null)
+            {
+                int ticks = 0;
+                for (; ticks < 3000 && visit.lord == null; ticks++)
+                {
+                    Find.TickManager.DoSingleTick();
+                }
+                Check(visit.lord?.LordJob is LordJob_ShuttleVisit, $"visitors walked out and formed a visiting group after {ticks} ticks");
+                List<Pawn> exposed = visit.lord?.ownedPawns.Where(p => p.ConcernedByVacuum && p.GetStatValue(StatDefOf.VacuumResistance) < 0.5f).ToList() ?? new List<Pawn>();
+                Check(exposed.Count == 0, $"visitors wear vacuum gear; without: {string.Join(", ", exposed.Select(p => p.LabelShort))}");
+                Check(visit.passengerShip.shipThing.Faction == visit.faction && !visit.passengerShip.ShowGizmos, "visitor shuttle belongs to them and has no player buttons");
+                if (visit.lord != null)
+                {
+                    Verse.AI.Group.LordToil leave = visit.lord.Graph.lordToils.FirstOrDefault(x => x is LordToil_EnterShuttleOrLeave);
+                    LordJob_ShuttleTrade.InitiateLoading(visit.passengerShip.shipThing, visit.lord);
+                    visit.lord.GotoToil(leave);
+                    int leaveTicks = 0;
+                    for (; leaveTicks < 8000 && comp.visits.Contains(visit); leaveTicks++)
+                    {
+                        Find.TickManager.DoSingleTick();
+                    }
+                    Check(!comp.visits.Contains(visit), $"visitors boarded and the shuttle left after {leaveTicks} ticks");
+                }
+                if (comp.visits.Contains(visit))
+                {
+                    GameComponent_ShuttleTraders.Finish(visit);
+                    comp.visits.Remove(visit);
+                }
+            }
+
+            Faction neutral = Find.FactionManager.AllFactionsVisible.FirstOrDefault(f => !f.IsPlayer && !f.HostileTo(Faction.OfPlayer) && f.def.humanlikeFaction && !f.Hidden);
+            Pawn colonist = map.mapPawns.FreeColonistsSpawned.FirstOrDefault();
+            if (neutral != null && colonist != null)
+            {
+                Pawn guest = PawnGenerator.GeneratePawn(PawnKindDefOf.Villager, neutral);
+                GenSpawn.Spawn(guest, CellFinder.RandomClosewalkCellNear(colonist.Position, map, 3), map);
+                Verse.AI.Group.LordMaker.MakeNewLord(neutral, new Verse.AI.Group.LordJob_ExitMapBest(), map, new[] { guest });
+                for (int i = 0; i < 5; i++)
+                {
+                    Find.TickManager.DoSingleTick();
+                }
+                bool reachable = guest.Spawned && guest.CanReachMapEdge();
+                int sent = ShuttleTraderUtility.SendHomeStuckGuests(map);
+                Check(reachable || (!guest.Spawned && sent > 0), $"a guest who cannot walk off the space map is taken off it (can reach edge {reachable}, sent {sent}, still on map {guest.Spawned})");
+                if (guest.Spawned)
+                {
+                    guest.Destroy();
+                }
+            }
             sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
         }
 

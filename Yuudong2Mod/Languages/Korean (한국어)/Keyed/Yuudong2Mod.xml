@@ -69,11 +69,13 @@
   <Yuudong2.Feature.FasterBiosculpter.Desc>바이오스컬프터 포드의 모든 주기가 1일로 줄고 생체조율 유지 기간이 없어집니다. (Faster Biosculpter Pod)</Yuudong2.Feature.FasterBiosculpter.Desc>
   <Yuudong2.Feature.CaravanArrivalSpot>상단 도착 지점</Yuudong2.Feature.CaravanArrivalSpot>
   <Yuudong2.Feature.CaravanArrivalSpot.Desc>건축 &gt; 기타의 상단 도착 지점을 쓸 수 있습니다. 상단이 가장 가까운 가장자리로 들어와 그 지점에 머뭅니다. 방문 세력의 짐 동물도 정착지 문을 지나갈 수 있어, 벽 안에 둔 지점까지 들어옵니다.</Yuudong2.Feature.CaravanArrivalSpot.Desc>
-  <Yuudong2.Feature.ShuttleTraders>우주 정착지 왕복선 상단</Yuudong2.Feature.ShuttleTraders>
-  <Yuudong2.Feature.ShuttleTraders.Desc>바닐라 상단은 궤도의 정착지에 올 수 없습니다. 우주 정착지에는 4~8일마다 우호 세력(산업 시대 이상)의 상단이 왕복선으로 찾아오고, 통신기로 상단을 요청해도 왕복선으로 옵니다. 상인과 호위는 왕복선 한 대를 타고, 상품은 큰 화물 왕복선에 실려 옵니다(한 대에 40톤, 상품이 많으면 여러 대). 왕복선은 바닐라 왕복선 착륙 자리(착륙 비컨 등)에, 화물선은 그 근처 빈자리에 내립니다. 상단은 걸어 나와 상단 도착 지점(없으면 바닐라 자리)에 머물며 거래합니다. 산 물건은 상인 옆에 놓이고, 판 물건은 화물선에 실립니다. 상단이 왕복선에 다시 타면 화물선과 함께 떠납니다. 짐 동물과 판매용 동물은 진공에서 살 수 없어 오지 않습니다. 왕족·오디세이 DLC가 필요합니다.</Yuudong2.Feature.ShuttleTraders.Desc>
+  <Yuudong2.Feature.ShuttleTraders>우주 정착지 방문·지원</Yuudong2.Feature.ShuttleTraders>
+  <Yuudong2.Feature.ShuttleTraders.Desc>바닐라 상단은 궤도의 정착지에 올 수 없습니다. 우주 정착지에는 4~8일마다 우호 세력(산업 시대 이상)의 상단이 왕복선으로 찾아오고, 통신기로 상단을 요청해도 왕복선으로 옵니다. 상인과 호위는 왕복선 한 대를 타고, 상품은 큰 화물 왕복선에 실려 옵니다(한 대에 40톤, 상품이 많으면 여러 대). 왕복선은 바닐라 왕복선 착륙 자리(착륙 비컨 등)에, 화물선은 그 근처 빈자리에 내립니다. 상단은 걸어 나와 상단 도착 지점(없으면 바닐라 자리)에 머물며 거래합니다. 산 물건은 상인 옆에 놓이고, 판 물건은 화물선에 실립니다. 상단이 왕복선에 다시 타면 화물선과 함께 떠납니다. 짐 동물과 판매용 동물은 진공에서 살 수 없어 오지 않습니다. 방문객도 5~10일마다 왕복선으로 찾아와 머물다가 선물을 주고 왕복선으로 돌아갑니다. 통신기 군사 지원 요청도 우주에서 됩니다(지원군은 드롭 포드로 옵니다). 바닐라가 우주에서도 받아도 된다고 표시해 둔 도적 기지, 왕족 임무(도적 기지), 오염 투기 퀘스트가 우주 정착지에도 옵니다. 우주 맵은 가장자리로 걸어 나갈 수 없어서, 떠나려다 막힌 비적대 무리(지원군 등)는 맵 밖으로 데려갑니다. 왕족·오디세이 DLC가 필요합니다.</Yuudong2.Feature.ShuttleTraders.Desc>
   <Yuudong2.ShuttleTrader.LetterLabel>왕복선 상단: {0}의 {1}</Yuudong2.ShuttleTrader.LetterLabel>
   <Yuudong2.ShuttleTrader.LetterText>{0}의 {1}이(가) 왕복선을 타고 찾아왔습니다. 상품은 화물 왕복선 {2}대에 실려 있습니다. 상인과 거래할 수 있습니다.</Yuudong2.ShuttleTrader.LetterText>
   <Yuudong2.ShuttleTrader.Leaving>{0}의 상단이 왕복선으로 돌아갑니다.</Yuudong2.ShuttleTrader.Leaving>
+  <Yuudong2.ShuttleVisit.LetterLabel>왕복선 방문객: {0}</Yuudong2.ShuttleVisit.LetterLabel>
+  <Yuudong2.ShuttleVisit.LetterText>{0}의 방문객 {1}명이 왕복선을 타고 찾아왔습니다. 잠시 머물다가 왕복선으로 돌아갑니다.</Yuudong2.ShuttleVisit.LetterText>
   <Yuudong2.ArrivalSpot.Unreachable>상단이 도착 지점까지 갈 수 없어 정착지 바깥에 머뭅니다: {0}</Yuudong2.ArrivalSpot.Unreachable>
   <Yuudong2.ArrivalSpot.Reason.Blocked>지점 칸이 막혀 있습니다.</Yuudong2.ArrivalSpot.Reason.Blocked>
   <Yuudong2.ArrivalSpot.Reason.Fogged>지점이 안개에 가려 있습니다.</Yuudong2.ArrivalSpot.Reason.Fogged>

@@ -20,10 +20,30 @@ namespace Yuudong2Mod
     // 상단은 걸어 나와 상단 도착 지점(없으면 바닐라 자리)에 머물며 거래하고, 다시 왕복선에 타면 화물선과 함께 떠난다.
     // 상품은 화물선에 실린 채 거래 창에 나오고, 산 물건은 상인 옆에 내려지고, 판 물건은 화물선에 실린다.
     // 짐 동물과 판매용 동물은 진공에서 살 수 없어 데려오지 않는다. 사람은 바닐라가 진공복을 입혀 보낸다.
+    // 방문객도 같은 왕복선으로 오가고(화물선 없이), 통신기 군사 지원 요청이 우주에서도 되며, 바닐라가 우주에서도 받아도 된다고 표시해 둔 퀘스트 몇 개를 궤도 층에도 연다.
+    // 우주 맵은 가장자리가 지나갈 수 없는 우주라 걸어서 떠날 수 없으므로, 떠나려다 막힌 비적대 무리는 맵 밖으로 데려간다.
     public static class ShuttleTraderUtility
     {
         public const int MinIntervalDays = 4;
         public const int MaxIntervalDays = 8;
+        public const int MinVisitorIntervalDays = 5;
+        public const int MaxVisitorIntervalDays = 10;
+
+        // 바닐라가 우주에서도 받아도 된다고(everAcceptableInSpace) 표시했지만 궤도 층 허용 목록에 없어 우주 정착지에는 안 오는 퀘스트.
+        // 교역 요청도 그렇게 표시돼 있지만 궤도에서는 가까운 지상 정착지를 찾지 못해 만들어지지 않으므로 넣지 않는다.
+        public static readonly string[] SpaceQuests = { "OpportunitySite_BanditCamp", "Mission_BanditCamp", "PollutionDump" };
+
+        public static void ApplyDefPatches()
+        {
+            foreach (string name in SpaceQuests)
+            {
+                QuestScriptDef quest = DefDatabase<QuestScriptDef>.GetNamedSilentFail(name);
+                if (quest != null && quest.everAcceptableInSpace && quest.layerWhitelist.NullOrEmpty())
+                {
+                    quest.canOccurOnAllPlanetLayers = true;
+                }
+            }
+        }
 
         public static ThingDef CargoShuttleDef => DefDatabase<ThingDef>.GetNamedSilentFail("Yuudong2_CargoShuttle");
 
@@ -52,6 +72,13 @@ namespace Yuudong2Mod
                 && f.def.pawnGroupMakers != null && f.def.pawnGroupMakers.Any(m => m.kindDef == PawnGroupKindDefOf.Trader);
         }
 
+        public static bool CanSendVisitors(Faction f)
+        {
+            return f != null && !f.IsPlayer && !f.defeated && !f.temporary && !f.Hidden && !f.HostileTo(Faction.OfPlayer)
+                && f.def.humanlikeFaction && f.def.techLevel >= TechLevel.Industrial
+                && f.def.pawnGroupMakers != null && f.def.pawnGroupMakers.Any(m => m.kindDef == PawnGroupKindDefOf.Peaceful);
+        }
+
         // 다른 상단이 와 있거나 맵에 적이 있으면 지금은 보내지 않는다.
         public static bool CanVisitNow(Map map)
         {
@@ -61,6 +88,7 @@ namespace Yuudong2Mod
 
         private static readonly MethodInfo TraderKindCommonality = AccessTools.Method(typeof(IncidentWorker_TraderCaravanArrival), "TraderKindCommonality");
         private static readonly MethodInfo ResolveParmsPoints = AccessTools.Method(typeof(IncidentWorker_TraderCaravanArrival), "ResolveParmsPoints");
+        private static readonly MethodInfo ResolveVisitorPoints = AccessTools.Method(typeof(IncidentWorker_VisitorGroup), "ResolveParmsPoints");
 
         private static float Commonality(TraderKindDef kind, Map map, Faction faction)
         {
@@ -249,6 +277,76 @@ namespace Yuudong2Mod
             return true;
         }
 
+        // 왕복선 방문객을 보낸다. 바닐라 방문객 무리(평화적 무리)에서 사람만 태운다.
+        public static bool StartVisitors(Map map, IncidentParms parms, out string report)
+        {
+            parms.target = map;
+            if (parms.faction == null && !Find.FactionManager.AllFactionsListForReading.Where(CanSendVisitors).TryRandomElement(out parms.faction))
+            {
+                report = "no faction can send visitors";
+                return false;
+            }
+            ResolveVisitorPoints.Invoke(IncidentDefOf.VisitorGroup.Worker, new object[] { parms });
+            PawnGroupMakerParms groupParms = IncidentParmsUtility.GetDefaultPawnGroupMakerParms(PawnGroupKindDefOf.Peaceful, parms, true);
+            groupParms.tile = PlanetTile.Invalid;
+            List<Pawn> passengers = new List<Pawn>();
+            foreach (Pawn pawn in PawnGroupMakerUtility.GeneratePawns(groupParms, false).ToList())
+            {
+                if (!pawn.RaceProps.Humanlike)
+                {
+                    Find.WorldPawns.PassToWorld(pawn, PawnDiscardDecideMode.Discard);
+                    continue;
+                }
+                EnsureVacuumGear(pawn, map.Tile);
+                passengers.Add(pawn);
+            }
+            if (passengers.Count == 0)
+            {
+                report = $"no visitors generated for {parms.faction.Name}";
+                return false;
+            }
+            IntVec3 landing = DropCellFinder.GetBestShuttleLandingSpot(map, parms.faction);
+            TransportShip passengerShip = TransportShipMaker.MakeTransportShip(TransportShipDefOf.Ship_Shuttle, passengers);
+            Secure(passengerShip, parms.faction);
+            passengerShip.ArriveAt(landing, map.Parent);
+            ShipJob_Unload unload = (ShipJob_Unload)ShipJobMaker.MakeShipJob(ShipJobDefOf.Unload);
+            unload.dropMode = TransportShipDropMode.PawnsOnly;
+            passengerShip.AddJob(unload);
+            passengerShip.AddJob(WaitJob());
+            GameComponent_ShuttleTraders.Instance?.visits.Add(new ShuttleTraderVisit
+            {
+                map = map,
+                faction = parms.faction,
+                passengerShip = passengerShip,
+                passengers = passengers,
+                startTick = Find.TickManager.TicksGame,
+                visitors = true,
+            });
+            report = $"shuttle visitors from {parms.faction.Name}: {passengers.Count} passengers";
+            return true;
+        }
+
+        // 우주 맵의 비적대 무리가 떠나려는데(맵 가장자리로 가는 임무) 가장자리에 갈 수 없으면 맵 밖으로 데려간다. 타고 온 배로 돌아간 것으로 친다.
+        public static int SendHomeStuckGuests(Map map)
+        {
+            int sent = 0;
+            foreach (Pawn pawn in map.mapPawns.AllPawnsSpawned.ToList())
+            {
+                if (pawn.Faction == null || pawn.Faction.IsPlayer || pawn.HostileTo(Faction.OfPlayer) || pawn.IsPrisoner || pawn.Downed || pawn.GetLord() == null)
+                {
+                    continue;
+                }
+                string duty = pawn.mindState?.duty?.def?.defName;
+                if (duty == null || duty.IndexOf("ExitMap", StringComparison.Ordinal) < 0 || pawn.CanReachMapEdge())
+                {
+                    continue;
+                }
+                pawn.ExitMap(false, Rot4.Invalid);
+                sent++;
+            }
+            return sent;
+        }
+
         public const float NeededVacuumResistance = 0.9f;
 
         // 타일 없이 만들어 진공복이 없을 수 있다. 우주 타일 기준으로 옷을 다시 골라 입히고, 그래도 모자라면(헬멧이 빠지는 등) 빠진 진공 장비를 더 입힌다.
@@ -356,6 +454,9 @@ namespace Yuudong2Mod
         // 떠나기 시작했다. 아직 내려오는 중인 배가 있으면 내릴 때까지 기다렸다가 함께 보낸다.
         public bool departing;
 
+        // 상단이 아니라 방문객이다(화물선 없음).
+        public bool visitors;
+
         // 화물선 먼저: 판 물건은 첫 배에 실린다.
         public IEnumerable<TransportShip> AllShips => cargoShips.Append(passengerShip).Where(s => s != null);
 
@@ -370,6 +471,7 @@ namespace Yuudong2Mod
             Scribe_Values.Look(ref startTick, "startTick");
             Scribe_Values.Look(ref lordTick, "lordTick", -1);
             Scribe_Values.Look(ref departing, "departing", false);
+            Scribe_Values.Look(ref visitors, "visitors", false);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 cargoShips ??= new List<TransportShip>();
@@ -392,6 +494,10 @@ namespace Yuudong2Mod
         public List<ShuttleTraderVisit> visits = new List<ShuttleTraderVisit>();
 
         private Dictionary<int, int> nextVisitTick = new Dictionary<int, int>();
+
+        private Dictionary<int, int> nextVisitorTick = new Dictionary<int, int>();
+
+        private const int StuckGuestInterval = 250;
 
         public GameComponent_ShuttleTraders(Game game)
         {
@@ -416,9 +522,20 @@ namespace Yuudong2Mod
             {
                 return;
             }
+            if (now % StuckGuestInterval == 0)
+            {
+                foreach (Map map in Find.Maps)
+                {
+                    if (ShuttleTraderUtility.InSpace(map))
+                    {
+                        ShuttleTraderUtility.SendHomeStuckGuests(map);
+                    }
+                }
+            }
             if (now % GenDate.TicksPerDay == 0)
             {
                 nextVisitTick.RemoveAll(e => !Find.Maps.Any(m => m.uniqueID == e.Key));
+                nextVisitorTick.RemoveAll(e => !Find.Maps.Any(m => m.uniqueID == e.Key));
             }
             foreach (Map map in Find.Maps)
             {
@@ -447,6 +564,33 @@ namespace Yuudong2Mod
                     Log.Message("[Yuudong2Mod] " + report);
                 }
             }
+            foreach (Map map in Find.Maps)
+            {
+                if (!ShuttleTraderUtility.Applies(map))
+                {
+                    continue;
+                }
+                if (!nextVisitorTick.TryGetValue(map.uniqueID, out int due))
+                {
+                    nextVisitorTick[map.uniqueID] = now + RandomVisitorInterval();
+                    continue;
+                }
+                if (now < due)
+                {
+                    continue;
+                }
+                if (!ShuttleTraderUtility.CanVisitNow(map))
+                {
+                    nextVisitorTick[map.uniqueID] = now + GenDate.TicksPerHour;
+                    continue;
+                }
+                nextVisitorTick[map.uniqueID] = now + RandomVisitorInterval();
+                ShuttleTraderUtility.StartVisitors(map, new IncidentParms { target = map, forced = true }, out string report);
+                if (Prefs.DevMode)
+                {
+                    Log.Message("[Yuudong2Mod] " + report);
+                }
+            }
         }
 
         // 불러오자마자(일시정지 중에도) 배를 다룰 수 없게 한다.
@@ -464,6 +608,11 @@ namespace Yuudong2Mod
             {
                 ShuttleTraderUtility.Secure(ship, visit.faction);
             }
+        }
+
+        private static int RandomVisitorInterval()
+        {
+            return Rand.RangeInclusive(ShuttleTraderUtility.MinVisitorIntervalDays * GenDate.TicksPerDay, ShuttleTraderUtility.MaxVisitorIntervalDays * GenDate.TicksPerDay);
         }
 
         private static int RandomInterval()
@@ -495,6 +644,23 @@ namespace Yuudong2Mod
                     }
                     return false;
                 }
+                if (visit.visitors)
+                {
+                    Pawn leader = alive.FirstOrDefault();
+                    if (leader == null)
+                    {
+                        return Finish(visit);
+                    }
+                    if (!RCellFinder.TryFindRandomSpotJustOutsideColony(shuttle.Position, visit.map, leader, out IntVec3 visitSpot, c => alive.All(p => p.CanReach(c, PathEndMode.OnCell, Danger.Deadly))))
+                    {
+                        visitSpot = shuttle.InteractionCell;
+                    }
+                    visit.lord = LordMaker.MakeNewLord(visit.faction, new LordJob_ShuttleVisit(visit.faction, visitSpot, shuttle), visit.map, alive);
+                    visit.lordTick = now;
+                    Find.LetterStack.ReceiveLetter("Yuudong2.ShuttleVisit.LetterLabel".Translate(visit.faction.Name).CapitalizeFirst(),
+                        "Yuudong2.ShuttleVisit.LetterText".Translate(visit.faction.NameColored, alive.Count).CapitalizeFirst(), LetterDefOf.NeutralEvent, new LookTargets(leader));
+                    return false;
+                }
                 Pawn trader = alive.FirstOrDefault(p => p.TraderKind != null);
                 if (trader == null)
                 {
@@ -514,11 +680,12 @@ namespace Yuudong2Mod
             }
 
             bool lordGone = !visit.map.lordManager.lords.Contains(visit.lord) || visit.lord.ownedPawns.Count == 0;
-            if (!lordGone && visit.lord.LordJob is LordJob_ShuttleTrade leaving && leaving.Leaving)
+            bool leaving = visit.lord.LordJob is IShuttleLordJob shuttleJob && shuttleJob.Leaving;
+            if (!lordGone && leaving)
             {
                 ShuttleTraderUtility.RequireLordPawns(visit.passengerShip.shipThing, visit.lord);
             }
-            bool allAboard = visit.lord.LordJob is LordJob_ShuttleTrade trade && trade.Leaving && visit.lord.ownedPawns.All(p => !p.Spawned || p.Dead);
+            bool allAboard = leaving && visit.lord.ownedPawns.All(p => !p.Spawned || p.Dead);
             bool tooLong = visit.lordTick >= 0 && now - visit.lordTick > MaxStayTicks;
             if (lordGone || allAboard || tooLong)
             {
@@ -568,17 +735,86 @@ namespace Yuudong2Mod
         {
             Scribe_Collections.Look(ref visits, "visits", LookMode.Deep);
             Scribe_Collections.Look(ref nextVisitTick, "nextVisitTick", LookMode.Value, LookMode.Value);
+            Scribe_Collections.Look(ref nextVisitorTick, "nextVisitorTick", LookMode.Value, LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 visits ??= new List<ShuttleTraderVisit>();
                 nextVisitTick ??= new Dictionary<int, int>();
+                nextVisitorTick ??= new Dictionary<int, int>();
             }
+        }
+    }
+
+    // 왕복선으로 온 무리의 행동. 떠나는 단계면 Leaving이다(방문 관리가 다 탔는지 본다).
+    public interface IShuttleLordJob
+    {
+        bool Leaving { get; }
+    }
+
+    // 바닐라 방문객 행동(머물다가 선물을 주고 떠남)을 따르되, 떠날 때는 맵 가장자리 대신 왕복선에 탄다.
+    public class LordJob_ShuttleVisit : LordJob, IShuttleLordJob
+    {
+        private Faction faction;
+        private IntVec3 chillSpot;
+        private Thing shuttle;
+
+        public LordJob_ShuttleVisit()
+        {
+        }
+
+        public LordJob_ShuttleVisit(Faction faction, IntVec3 chillSpot, Thing shuttle)
+        {
+            this.faction = faction;
+            this.chillSpot = chillSpot;
+            this.shuttle = shuttle;
+        }
+
+        public bool Leaving => lord?.CurLordToil is LordToil_EnterShuttleOrLeave || lord?.CurLordToil is LordToil_ExitMap;
+
+        public override StateGraph CreateGraph()
+        {
+            StateGraph graph = new StateGraph();
+            LordToil_Travel travel = new LordToil_Travel(chillSpot);
+            graph.StartingToil = travel;
+            LordToil_DefendPoint stay = new LordToil_DefendPoint(chillSpot);
+            graph.AddToil(stay);
+            LordToil leave = LordJob_ShuttleTrade.LeaveToil(shuttle);
+            graph.AddToil(leave);
+
+            Transition arrived = new Transition(travel, stay);
+            arrived.AddTrigger(new Trigger_Memo("TravelArrived"));
+            graph.AddTransition(arrived);
+
+            Transition done = new Transition(stay, leave);
+            done.AddTrigger(new Trigger_TicksPassed(DebugSettings.instantVisitorsGift ? 0 : Rand.Range(8000, 22000)));
+            done.AddPreAction(new TransitionAction_Message("VisitorsLeaving".Translate(faction.Name)));
+            done.AddPreAction(new TransitionAction_CheckGiveGift());
+            done.AddPreAction(new TransitionAction_Custom(() => LordJob_ShuttleTrade.InitiateLoading(shuttle, lord)));
+            done.AddPostAction(new TransitionAction_WakeAll());
+            graph.AddTransition(done);
+
+            Transition flee = new Transition(stay, leave);
+            flee.AddSource(travel);
+            flee.AddTrigger(new Trigger_BecamePlayerEnemy());
+            flee.AddTrigger(new Trigger_FractionPawnsLost(0.3f));
+            flee.AddPreAction(new TransitionAction_Custom(() => LordJob_ShuttleTrade.InitiateLoading(shuttle, lord)));
+            flee.AddPostAction(new TransitionAction_WakeAll());
+            flee.AddPostAction(new TransitionAction_EndAllJobs());
+            graph.AddTransition(flee);
+            return graph;
+        }
+
+        public override void ExposeData()
+        {
+            Scribe_References.Look(ref faction, "faction");
+            Scribe_Values.Look(ref chillSpot, "chillSpot");
+            Scribe_References.Look(ref shuttle, "shuttle");
         }
     }
 
     // 바닐라 상단 행동(이동, 머물며 거래, 공격받으면 방어)을 따르되, 떠날 때는 맵 가장자리 대신 왕복선에 탄다.
     // 바닐라의 "상단과 거래 중인 무리" 판정을 그대로 받도록 LordJob_TradeWithColony를 잇는다.
-    public class LordJob_ShuttleTrade : LordJob_TradeWithColony
+    public class LordJob_ShuttleTrade : LordJob_TradeWithColony, IShuttleLordJob
     {
         // 부모의 faction·chillSpot은 private이라 여기서도 따로 들고 따로 저장한다.
         private Faction faction;
@@ -644,10 +880,7 @@ namespace Yuudong2Mod
             graph.AddToil(defend);
             LordToil chill = DefendToil(chillSpot);
             graph.AddToil(chill);
-            // 불러온 뒤 왕복선이 없어졌으면(부서짐) 배에 탈 수 없으니 맵을 떠나려 한다. 방문 관리가 곧 정리한다.
-            LordToil leave = shuttle != null && !shuttle.Destroyed
-                ? new LordToil_EnterShuttleOrLeave(shuttle, LocomotionUrgency.Walk)
-                : (LordToil)new LordToil_ExitMap(LocomotionUrgency.Walk);
+            LordToil leave = LeaveToil(shuttle);
             graph.AddToil(leave);
 
             Transition harmed = new Transition(travel, defend);
@@ -703,7 +936,15 @@ namespace Yuudong2Mod
                 : (LordToil)Activator.CreateInstance(DefendTraderCaravanType, true);
         }
 
-        private void InitiateLoading()
+        // 불러온 뒤 왕복선이 없어졌으면(부서짐) 배에 탈 수 없으니 맵을 떠나려 한다. 우주에서 막히면 방문 관리가 맵 밖으로 데려간다.
+        public static LordToil LeaveToil(Thing shuttle)
+        {
+            return shuttle != null && !shuttle.Destroyed
+                ? new LordToil_EnterShuttleOrLeave(shuttle, LocomotionUrgency.Walk)
+                : (LordToil)new LordToil_ExitMap(LocomotionUrgency.Walk);
+        }
+
+        public static void InitiateLoading(Thing shuttle, Lord lord)
         {
             CompTransporter transporter = shuttle?.TryGetComp<CompTransporter>();
             if (transporter != null && shuttle.Spawned && !transporter.LoadingInProgressOrReadyToLaunch)
@@ -711,6 +952,11 @@ namespace Yuudong2Mod
                 TransporterUtility.InitiateLoading(Gen.YieldSingle(transporter));
             }
             ShuttleTraderUtility.RequireLordPawns(shuttle, lord);
+        }
+
+        private void InitiateLoading()
+        {
+            InitiateLoading(shuttle, lord);
         }
 
         public override void ExposeData()
@@ -826,11 +1072,18 @@ namespace Yuudong2Mod
     }
 
     // 통신기 상단 요청은 바깥 온도(-75도)를 보고 막는다. 우주 정착지에서는 왕복선으로 오므로 온도를 보지 않는다.
+    // 군사 지원 요청도 같은 온도 검사로 막힌다. 지원군은 드롭 포드로 오므로 우주에서도 부를 수 있게 한다.
     [HarmonyPatchCategory(Features.ShuttleTraders)]
-    [HarmonyPatch(typeof(FactionDialogMaker), "RequestTraderOption")]
+    [HarmonyPatch]
     internal static class FactionDialogMaker_RequestTraderOption_ShuttleTraders_Patch
     {
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(FactionDialogMaker), "RequestTraderOption");
+            yield return AccessTools.Method(typeof(FactionDialogMaker), "RequestMilitaryAidOption");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             MethodInfo seasonal = AccessTools.PropertyGetter(typeof(MapTemperature), nameof(MapTemperature.SeasonalTemp));
             MethodInfo replacement = AccessTools.Method(typeof(ShuttleTraderUtility), nameof(ShuttleTraderUtility.SeasonalTempForRequest));
@@ -847,7 +1100,7 @@ namespace Yuudong2Mod
             }
             if (!done)
             {
-                Log.Error("[Yuudong2Mod] 왕복선 상단: 통신기 상단 요청(FactionDialogMaker.RequestTraderOption)에서 온도 검사를 찾지 못했습니다. 우주 정착지에서는 상단을 요청할 수 없습니다.");
+                Log.Error($"[Yuudong2Mod] 우주 정착지 방문: 통신기 요청(FactionDialogMaker.{original.Name})에서 온도 검사를 찾지 못했습니다. 우주 정착지에서는 이 요청을 할 수 없습니다.");
             }
         }
     }

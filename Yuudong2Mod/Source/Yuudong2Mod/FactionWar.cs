@@ -896,7 +896,8 @@ namespace Yuudong2Mod
                 faction = attacker,
                 points = AllyPoints(army, defender, settlement.Map),
                 forced = true,
-                raidArrivalMode = PawnsArrivalModeDefOf.EdgeWalkIn,
+                // 우주 맵에는 걸어 들어올 가장자리가 없으니 바닐라가 우주에서 쓸 수 있는 도착 방식(드롭 포드 등)을 고르게 한다.
+                raidArrivalMode = ShuttleTraderUtility.InSpace(settlement.Map) ? null : PawnsArrivalModeDefOf.EdgeWalkIn,
             };
             if (!IncidentDefOf.RaidFriendly.Worker.TryExecute(parms))
             {
