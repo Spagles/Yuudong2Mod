@@ -221,12 +221,12 @@ namespace Yuudong2Mod
             }
 
             TransportShip passengerShip = TransportShipMaker.MakeTransportShip(TransportShipDefOf.Ship_Shuttle, passengers.Cast<Thing>().Concat(inPassengerShip));
-            ClaimShip(passengerShip, parms.faction);
+            Secure(passengerShip, parms.faction);
             passengerShip.ArriveAt(landing, map.Parent);
             ShipJob_Unload unload = (ShipJob_Unload)ShipJobMaker.MakeShipJob(ShipJobDefOf.Unload);
             unload.dropMode = TransportShipDropMode.PawnsOnly;
             passengerShip.AddJob(unload);
-            passengerShip.AddJob(ShipJobDefOf.WaitForever);
+            passengerShip.AddJob(WaitJob());
 
             ShuttleTraderVisit visit = new ShuttleTraderVisit
             {
@@ -239,9 +239,9 @@ namespace Yuudong2Mod
             for (int i = 0; i < cargoSpots.Count; i++)
             {
                 TransportShip cargo = TransportShipMaker.MakeTransportShip(CargoShipDef, loads[i]);
-                ClaimShip(cargo, parms.faction);
+                Secure(cargo, parms.faction);
                 cargo.ArriveAt(cargoSpots[i], map.Parent);
-                cargo.AddJob(ShipJobDefOf.WaitForever);
+                cargo.AddJob(WaitJob());
                 visit.cargoShips.Add(cargo);
             }
             GameComponent_ShuttleTraders.Instance?.visits.Add(visit);
@@ -301,12 +301,29 @@ namespace Yuudong2Mod
             }
         }
 
-        // 상단 세력의 배로 만든다. 세력이 없는 왕복선은 바닐라가 플레이어 것처럼 다뤄서 출발·적재 버튼과 내용물 꺼내기가 나온다.
-        public static void ClaimShip(TransportShip ship, Faction faction)
+        // 내린 뒤 기다리는 동안. 바닐라 대기는 "왕복선 보내기" 버튼을 보여 주므로 끈다(버튼을 끄면 적재 버튼도 함께 숨는다).
+        private static ShipJob_WaitForever WaitJob()
         {
-            if (ship?.shipThing != null && faction != null && ship.shipThing.Faction != faction)
+            ShipJob_WaitForever wait = (ShipJob_WaitForever)ShipJobMaker.MakeShipJob(ShipJobDefOf.WaitForever);
+            wait.showGizmos = false;
+            return wait;
+        }
+
+        // 상단의 배를 플레이어가 다룰 수 없게 한다: 상단 세력의 배로 만들고(세력이 없는 왕복선은 바닐라가 플레이어 것처럼 다뤄 적재 버튼과 내용물 꺼내기가 나온다),
+        // 기다리는 중이면 보내기 버튼을 끈다. 이 처리 전 버전에서 온 배도 고친다.
+        public static void Secure(TransportShip ship, Faction faction)
+        {
+            if (ship?.shipThing == null)
+            {
+                return;
+            }
+            if (faction != null && ship.shipThing.Faction != faction)
             {
                 ship.shipThing.SetFaction(faction);
+            }
+            if (ship.curJob is ShipJob_Wait wait)
+            {
+                wait.showGizmos = false;
             }
         }
 
@@ -432,6 +449,23 @@ namespace Yuudong2Mod
             }
         }
 
+        // 불러오자마자(일시정지 중에도) 배를 다룰 수 없게 한다.
+        public override void LoadedGame()
+        {
+            foreach (ShuttleTraderVisit visit in visits)
+            {
+                SecureShips(visit);
+            }
+        }
+
+        private static void SecureShips(ShuttleTraderVisit visit)
+        {
+            foreach (TransportShip ship in visit.AllShips)
+            {
+                ShuttleTraderUtility.Secure(ship, visit.faction);
+            }
+        }
+
         private static int RandomInterval()
         {
             return Rand.RangeInclusive(ShuttleTraderUtility.MinIntervalDays * GenDate.TicksPerDay, ShuttleTraderUtility.MaxIntervalDays * GenDate.TicksPerDay);
@@ -448,11 +482,7 @@ namespace Yuudong2Mod
             {
                 return Finish(visit);
             }
-            // 세력을 붙이기 전 버전에서 온 배도 상단 세력의 배로 고친다.
-            foreach (TransportShip ship in visit.AllShips)
-            {
-                ShuttleTraderUtility.ClaimShip(ship, visit.faction);
-            }
+            SecureShips(visit);
             if (visit.lord == null)
             {
                 Thing shuttle = visit.passengerShip.shipThing;
