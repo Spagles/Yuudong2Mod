@@ -389,7 +389,8 @@ namespace Yuudong2Mod
         public static Job AutoArmJob(Pawn pawn)
         {
             GameComponent_WeaponPair tracker = GameComponent_WeaponPair.Instance;
-            if (tracker == null || !CanArmItself(pawn) || !tracker.AutoSidearmAllowed(pawn) || !tracker.SidearmSearchDue(pawn, Find.TickManager.TicksGame))
+            // 무기를 작업대에 맡겨 둔 동안에는 다른 무기를 찾아 들지 않는다.
+            if (tracker == null || !CanArmItself(pawn) || ApparelRepairUtility.IsRepairing(pawn) || !tracker.AutoSidearmAllowed(pawn) || !tracker.SidearmSearchDue(pawn, Find.TickManager.TicksGame))
             {
                 return null;
             }

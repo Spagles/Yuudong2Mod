@@ -32,6 +32,7 @@ namespace Yuudong2Test
             ("no floor infestation", FloorInfestation),
             ("egg sac targeting", EggSacTargeting),
             ("bench apparel repair", BenchApparelRepair),
+            ("bench weapon repair", BenchWeaponRepair),
             ("litter decay", LitterDecay),
             ("multi haul", MultiHaul),
             ("multi load", MultiLoad),
@@ -309,15 +310,21 @@ namespace Yuudong2Test
 
             List<ThingDef> benchDefs = ApparelRepairUtility.BenchDefs;
             sb.AppendLine($"bench defs ({benchDefs.Count}): {string.Join(", ", benchDefs.Select(d => d.defName))}");
+            RepairKind? KindOf(ThingDef def) => def?.GetCompProperties<CompProperties_ApparelRepair>()?.kind;
             foreach (string name in new[] { "HandTailoringBench", "ElectricTailoringBench" })
             {
                 ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
-                Check(def != null && benchDefs.Contains(def) && def.HasComp(typeof(CompApparelRepair)), $"{name} has the repair comp");
+                Check(def != null && benchDefs.Contains(def) && KindOf(def) == RepairKind.Apparel, $"{name} repairs apparel");
             }
-            foreach (string name in new[] { "CraftingSpot", "FueledSmithy", "ElectricSmithy", "TableMachining", "FabricationBench", "TableButcher", "TableStonecutter" })
+            foreach (string name in new[] { "FueledSmithy", "ElectricSmithy", "TableMachining" })
             {
                 ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
-                Check(def != null && !benchDefs.Contains(def), $"{name} is not a tailoring bench");
+                Check(def != null && benchDefs.Contains(def) && KindOf(def) == RepairKind.Weapon, $"{name} repairs weapons");
+            }
+            foreach (string name in new[] { "CraftingSpot", "FabricationBench", "TableButcher", "TableStonecutter" })
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                Check(def != null && !benchDefs.Contains(def), $"{name} is not a repair bench");
             }
 
             ThinkTreeDef tree = DefDatabase<ThinkTreeDef>.GetNamedSilentFail("MainColonistBehaviorCore");
@@ -353,7 +360,7 @@ namespace Yuudong2Test
                 CompApparelRepair bench = benchDefs.SelectMany(d => candidate.Map.listerThings.ThingsOfDef(d))
                     .Where(t => t.Faction == Faction.OfPlayer)
                     .Select(t => t.TryGetComp<CompApparelRepair>())
-                    .FirstOrDefault(c => c != null && c.State == ApparelRepairState.Idle && c.GetDirectlyHeldThings().Count == 0);
+                    .FirstOrDefault(c => c != null && c.Kind == RepairKind.Apparel && c.State == ApparelRepairState.Idle && c.GetDirectlyHeldThings().Count == 0);
                 Apparel worn = candidate.apparel.WornApparel.FirstOrDefault(a => a.def.useHitPoints && a.MaxHitPoints >= 10 && !candidate.apparel.IsLocked(a)
                     && a.def.CostListAdjusted(a.Stuff, false).Any(c => c.thingDef != null && c.count > 0 && !ApparelRepairUtility.IsExcludedMaterial(c.thingDef)));
                 // 재봉대가 모두 쓰이는 중이면 임시 수동 재봉대를 놓고 돌린다.
@@ -403,7 +410,7 @@ namespace Yuudong2Test
             Check(giver.GetPriority(pawn) > 0f, "job giver priority is above zero");
 
             Dictionary<ThingDef, int> need = new Dictionary<ThingDef, int>();
-            List<Apparel> plan = ApparelRepairUtility.PlanRepair(pawn, _ => int.MaxValue / 2, need);
+            List<Thing> plan = ApparelRepairUtility.PlanRepair(pawn, RepairKind.Apparel, _ => int.MaxValue / 2, need);
             Check(plan.Contains(target), $"plan has {plan.Count} apparel, materials: {string.Join(", ", need.Select(n => n.Key.defName + " x" + n.Value))}");
 
             List<Thing> materials = new List<Thing>();
@@ -422,7 +429,7 @@ namespace Yuudong2Test
                 }
             }
 
-            CompApparelRepair free = ApparelRepairUtility.FindFreeBench(pawn);
+            CompApparelRepair free = ApparelRepairUtility.FindFreeBench(pawn, RepairKind.Apparel);
             if (free == null)
             {
                 sb.AppendLine("info: no bench the colonist can reserve and reach right now, job check skipped");
@@ -475,6 +482,104 @@ namespace Yuudong2Test
                 tempBench.Destroy();
             }
 
+            sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
+        }
+
+        // 무기 수선: 단조대·기계 작업대에서 든 무기와 보조 무기를 고치고, 든 무기는 다시 손에, 보조 무기는 소지품에 돌려준다. 맡긴 동안 다른 무기를 찾아 들지 않는다.
+        private static void BenchWeaponRepair(StringBuilder sb)
+        {
+            if (!Yuudong2Mod.Yuudong2Mod.AppliedFeatures.Contains(Features.BenchApparelRepair))
+            {
+                sb.AppendLine("skipped: feature not applied");
+                return;
+            }
+            int bad = 0;
+            void Check(bool ok, string text)
+            {
+                bad += ok ? 0 : 1;
+                sb.AppendLine($"{(ok ? "ok  " : "FAIL")} {text}");
+            }
+
+            Pawn pawn = Colonists.FirstOrDefault(c => c.Spawned && !c.Downed && c.equipment?.Primary != null && ApparelRepairUtility.IsRepairableWeapon(c.equipment.Primary.def)
+                && ApparelRepairUtility.BenchHolding(c) == null && c.equipment.Primary.TryGetComp<CompBladelinkWeapon>() == null
+                && c.equipment.Primary.def.CostListAdjusted(c.equipment.Primary.Stuff, false).Any(x => x.thingDef != null && x.count > 0 && !ApparelRepairUtility.IsExcludedMaterial(x.thingDef)));
+            if (pawn == null)
+            {
+                sb.AppendLine("skipped: no colonist holding a repairable weapon");
+                return;
+            }
+            Map map = pawn.Map;
+            ThingDef smithyDef = DefDatabase<ThingDef>.GetNamedSilentFail("FueledSmithy");
+            Thing tempBench = null;
+            CompApparelRepair comp = ApparelRepairUtility.BenchDefs.SelectMany(d => map.listerThings.ThingsOfDef(d)).Where(b => b.Faction == Faction.OfPlayer)
+                .Select(b => b.TryGetComp<CompApparelRepair>()).FirstOrDefault(c => c != null && c.Kind == RepairKind.Weapon && c.State == ApparelRepairState.Idle && c.GetDirectlyHeldThings().Count == 0);
+            if (comp == null && smithyDef != null && CellFinder.TryFindRandomCellNear(pawn.Position, map, 40, c => GenAdj.OccupiedRect(c, Rot4.North, smithyDef.size).ExpandedBy(1).Cells
+                .All(x => x.InBounds(map) && x.Standable(map) && x.GetEdifice(map) == null), out IntVec3 spot))
+            {
+                tempBench = GenSpawn.Spawn(ThingMaker.MakeThing(smithyDef, GenStuff.DefaultStuffFor(smithyDef)), spot, map, Rot4.North);
+                tempBench.SetFaction(Faction.OfPlayer);
+                comp = tempBench.TryGetComp<CompApparelRepair>();
+                sb.AppendLine($"info: temporary FueledSmithy placed at {spot}");
+            }
+            if (comp == null)
+            {
+                sb.AppendLine("skipped: no idle weapon bench and no room for a temporary one");
+                return;
+            }
+
+            ThingWithComps weapon = pawn.equipment.Primary;
+            Thing sidearm = ApparelRepairUtility.Items(pawn, RepairKind.Weapon).FirstOrDefault(t => t != weapon);
+            int weaponHp = weapon.HitPoints;
+            int sidearmHp = sidearm?.HitPoints ?? 0;
+            weapon.HitPoints = Mathf.Max(1, weapon.MaxHitPoints / 2);
+            if (sidearm != null)
+            {
+                sidearm.HitPoints = Mathf.Max(1, sidearm.MaxHitPoints / 2);
+            }
+            Check(ApparelRepairUtility.NeedsRepair(pawn, weapon) && ApparelRepairUtility.AnyNeedsRepair(pawn, RepairKind.Weapon), $"{pawn.LabelShort}: {weapon.LabelShort} at 50% needs repair");
+            Dictionary<ThingDef, int> need = new Dictionary<ThingDef, int>();
+            List<Thing> plan = ApparelRepairUtility.PlanRepair(pawn, RepairKind.Weapon, _ => int.MaxValue / 2, need);
+            Check(plan.Contains(weapon) && (sidearm == null || plan.Contains(sidearm)), $"plan has {plan.Count} weapon(s){(sidearm != null ? " including the stowed " + sidearm.LabelShort : "")}, materials: {string.Join(", ", need.Select(n => n.Key.defName + " x" + n.Value))}");
+            foreach (KeyValuePair<ThingDef, int> entry in need)
+            {
+                int left = entry.Value;
+                while (left > 0)
+                {
+                    Thing stack = ThingMaker.MakeThing(entry.Key);
+                    stack.stackCount = Mathf.Min(left, entry.Key.stackLimit);
+                    left -= stack.stackCount;
+                    comp.GetDirectlyHeldThings().TryAdd(stack);
+                }
+            }
+
+            bool started = comp.TryStartRepair(pawn);
+            Check(started && pawn.equipment.Primary == null && comp.GetDirectlyHeldThings().Contains(weapon) && (sidearm == null || !pawn.inventory.innerContainer.Contains(sidearm)),
+                $"weapon(s) handed over to {comp.parent.def.defName}: holds {comp.GetDirectlyHeldThings().ContentsString}");
+            Check(WeaponPairUtility.AutoArmJob(pawn) == null, "while the weapon is at the bench the colonist does not go for another one");
+            comp.DoWork(10000000, pawn);
+            if (comp.State == ApparelRepairState.Working)
+            {
+                comp.FinishRepair();
+            }
+            Check(comp.State == ApparelRepairState.Done && weapon.HitPoints == weapon.MaxHitPoints, $"repair finished, {weapon.HitPoints}/{weapon.MaxHitPoints}");
+            comp.RetrieveFor(pawn);
+            Check(pawn.equipment.Primary == weapon, $"repaired weapon is back in hand: {pawn.equipment.Primary?.LabelShort ?? "nothing"}");
+            if (sidearm != null)
+            {
+                Check(pawn.inventory.innerContainer.Contains(sidearm) && GameComponent_WeaponPair.Instance.IsSidearmOf(pawn, sidearm) && sidearm.HitPoints == sidearm.MaxHitPoints,
+                    $"stowed weapon is back in the inventory as the sidearm: {sidearm.HitPoints}/{sidearm.MaxHitPoints}");
+            }
+            Check(comp.State == ApparelRepairState.Idle && comp.GetDirectlyHeldThings().Count == 0, "bench is empty again");
+
+            weapon.HitPoints = weaponHp;
+            if (sidearm != null)
+            {
+                sidearm.HitPoints = sidearmHp;
+            }
+            if (tempBench != null && !tempBench.Destroyed)
+            {
+                tempBench.Destroy();
+            }
             sb.AppendLine(bad == 0 ? "PASS" : $"FAIL: {bad}");
         }
 

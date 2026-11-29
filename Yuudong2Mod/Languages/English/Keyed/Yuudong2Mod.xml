@@ -349,12 +349,12 @@ On automatic, the melee weapon is drawn when an enemy is adjacent and the ranged
   <Yuudong2.Conquest.LetterHint>You can decide what happens to this settlement from this letter. Once you leave the map the choice is gone.</Yuudong2.Conquest.LetterHint>
   <Yuudong2.Conquest.LetterAllyHint>You can also hand it to {0}, who fought beside you.</Yuudong2.Conquest.LetterAllyHint>
   <Yuudong2.Conquest.GivenToAlly>Settlement {0} handed to {1}. Relations {2}</Yuudong2.Conquest.GivenToAlly>
-  <Yuudong2.Feature.BenchApparelRepair>Apparel repair at tailoring benches</Yuudong2.Feature.BenchApparelRepair>
-  <Yuudong2.Feature.BenchApparelRepair.Desc>When a worn piece of apparel drops below 80% durability, the colonist goes to a tailoring bench on their own: they load the materials, take the apparel off, repair it at the bench and put it back on. Materials are the apparel's crafting cost (without components and advanced components) times the fraction of durability lost. Quality doesn't change, and the colonist gains Crafting experience while repairing. Works at hand and electric tailoring benches and at tailoring-type benches from other mods.</Yuudong2.Feature.BenchApparelRepair.Desc>
+  <Yuudong2.Feature.BenchApparelRepair>Bench repair for apparel and weapons</Yuudong2.Feature.BenchApparelRepair>
+  <Yuudong2.Feature.BenchApparelRepair.Desc>When worn apparel or a held weapon drops below 80% hit points, colonists repair it at a workbench on their own. Apparel is repaired at tailoring benches (hand, electric and other mods' tailoring benches); weapons, melee or ranged, at a smithy or machining table (including other mods' benches of the same kind). Stowed weapons from weapon pairs are repaired too. They bring the materials, take the item off (put the weapon down), repair it at the bench and put it back on (pick it up). Materials cost the item's crafting cost (without components, advanced components or AI persona cores) times the share of hit points lost. Quality does not change, and repairing grants crafting experience. While a weapon is at the bench, the colonist does not go looking for another one.</Yuudong2.Feature.BenchApparelRepair.Desc>
   <Yuudong2.Feature.IngredientPlaceFix>Ingredient drop crash fix</Yuudong2.Feature.IngredientPlaceFix>
   <Yuudong2.Feature.IngredientPlaceFix.Desc>When a pawn cannot drop a bill ingredient on the cell it picked next to the workbench, vanilla picks the same cell again forever within one tick and the game crashes with a stack overflow. Cells that failed are skipped, and the job is abandoned if no cell is left.</Yuudong2.Feature.IngredientPlaceFix.Desc>
   <Yuudong2.ApparelRepair.Eject>Eject repair contents</Yuudong2.ApparelRepair.Eject>
-  <Yuudong2.ApparelRepair.EjectDesc>Drop the apparel and repair materials held by this bench. Apparel under repair keeps only the repair done so far, and materials already used are not returned.</Yuudong2.ApparelRepair.EjectDesc>
+  <Yuudong2.ApparelRepair.EjectDesc>Takes out the apparel, weapons and materials left at the bench. Items being repaired keep the progress made so far; materials already used are not returned.</Yuudong2.ApparelRepair.EjectDesc>
   <Yuudong2.ApparelRepair.Working>Repairing {1} apparel of {0}: {2}</Yuudong2.ApparelRepair.Working>
   <Yuudong2.ApparelRepair.Done>Apparel repaired. Waiting for {0} to put it on.</Yuudong2.ApparelRepair.Done>
   <Yuudong2.ApparelRepair.Contents>Repair materials: {0}</Yuudong2.ApparelRepair.Contents>
@@ -362,6 +362,12 @@ On automatic, the melee weapon is drawn when an enemy is adjacent and the ranged
   <Yuudong2.ApparelRepair.ReportUndressing>taking apparel off for repair.</Yuudong2.ApparelRepair.ReportUndressing>
   <Yuudong2.ApparelRepair.ReportRepairing>repairing own apparel.</Yuudong2.ApparelRepair.ReportRepairing>
   <Yuudong2.ApparelRepair.ReportDressing>putting repaired apparel back on.</Yuudong2.ApparelRepair.ReportDressing>
+  <Yuudong2.WeaponRepair.Working>Repairing {1} weapon(s) of {0}: {2}</Yuudong2.WeaponRepair.Working>
+  <Yuudong2.WeaponRepair.Done>Weapon repair done. Waiting for {0} to pick them up.</Yuudong2.WeaponRepair.Done>
+  <Yuudong2.WeaponRepair.ReportLoading>Loading repair materials into the bench.</Yuudong2.WeaponRepair.ReportLoading>
+  <Yuudong2.WeaponRepair.ReportUndressing>Putting weapons down at the bench.</Yuudong2.WeaponRepair.ReportUndressing>
+  <Yuudong2.WeaponRepair.ReportRepairing>Repairing weapons.</Yuudong2.WeaponRepair.ReportRepairing>
+  <Yuudong2.WeaponRepair.ReportDressing>Picking up the repaired weapons.</Yuudong2.WeaponRepair.ReportDressing>
   <Yuudong2.Feature.EnemyBaseScaling>Stronger enemy bases</Yuudong2.Feature.EnemyBaseScaling>
   <Yuudong2.Feature.EnemyBaseScaling.Desc>Defenders of other factions' settlements get the same points as a raid on your colony (threat scale included), and the base grows to match. Vanilla always uses 1150-1600 points.</Yuudong2.Feature.EnemyBaseScaling.Desc>
   <Yuudong2.Feature.RealRuinsBases>Player-made enemy bases (Real Ruins)</Yuudong2.Feature.RealRuinsBases>

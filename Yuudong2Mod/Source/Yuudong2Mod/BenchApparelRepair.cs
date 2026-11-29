@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using HarmonyLib;
 using RimWorld;
@@ -26,9 +27,16 @@ namespace Yuudong2Mod
         public static readonly Texture2D Eject = ContentFinder<Texture2D>.Get("UI/Commands/PodEject");
     }
 
+    // 작업대 수선이 다루는 물건 종류. 재봉대는 입은 옷을, 단조대·기계 작업대는 든 무기와 보조 무기를 고친다.
+    public enum RepairKind
+    {
+        Apparel,
+        Weapon,
+    }
+
     public static class ApparelRepairUtility
     {
-        // 입은 옷의 내구도가 이 비율 밑으로 내려가면 수선하러 간다.
+        // 입은 옷·든 무기의 내구도가 이 비율 밑으로 내려가면 수선하러 간다.
         public const float Threshold = 0.8f;
 
         // 옷의 제작 작업량 × 깎인 비율을 틱당 이만큼 줄인다.
@@ -39,17 +47,23 @@ namespace Yuudong2Mod
 
         private const float MinApparelRecipeShare = 0.75f;
 
+        private const float MinWeaponRecipeShare = 0.5f;
+
+        private static readonly RepairKind[] Kinds = { RepairKind.Apparel, RepairKind.Weapon };
+
         public static readonly List<ThingDef> BenchDefs = new List<ThingDef>();
 
         private static readonly List<ThingDefCountClass> tmpCost = new List<ThingDefCountClass>();
 
-        private static readonly List<Apparel> tmpCandidates = new List<Apparel>();
+        private static readonly List<Thing> tmpCandidates = new List<Thing>();
 
         // 재봉대 종류: 만드는 물건이 대부분 옷인 작업대와, 이름에 tailor·sewing이 들어간 작업대(종족 모드의 재봉대).
+        // 무기 작업대 종류: 만드는 물건의 절반 이상이 무기인 작업대와, 이름에 smith·machining이 들어간 작업대(단조대, 기계 작업대).
         public static void ApplyDefPatches()
         {
             Dictionary<ThingDef, int> producing = new Dictionary<ThingDef, int>();
             Dictionary<ThingDef, int> apparel = new Dictionary<ThingDef, int>();
+            Dictionary<ThingDef, int> weapons = new Dictionary<ThingDef, int>();
             foreach (RecipeDef recipe in DefDatabase<RecipeDef>.AllDefsListForReading)
             {
                 if (recipe.recipeUsers == null)
@@ -58,7 +72,7 @@ namespace Yuudong2Mod
                 }
                 for (int i = 0; i < recipe.recipeUsers.Count; i++)
                 {
-                    CountRecipe(recipe.recipeUsers[i], recipe, producing, apparel);
+                    CountRecipe(recipe.recipeUsers[i], recipe, producing, apparel, weapons);
                 }
             }
 
@@ -73,16 +87,16 @@ namespace Yuudong2Mod
                 {
                     for (int i = 0; i < def.recipes.Count; i++)
                     {
-                        CountRecipe(def, def.recipes[i], producing, apparel);
+                        CountRecipe(def, def.recipes[i], producing, apparel, weapons);
                     }
                 }
 
                 producing.TryGetValue(def, out int total);
                 apparel.TryGetValue(def, out int clothes);
-                bool byRecipes = clothes > 0 && clothes >= total * MinApparelRecipeShare;
-                bool byName = def.defName.IndexOf("tailor", StringComparison.OrdinalIgnoreCase) >= 0
-                    || def.defName.IndexOf("sewing", StringComparison.OrdinalIgnoreCase) >= 0;
-                if (!byRecipes && !byName)
+                weapons.TryGetValue(def, out int arms);
+                bool tailoring = (clothes > 0 && clothes >= total * MinApparelRecipeShare) || NameHas(def, "tailor") || NameHas(def, "sewing");
+                bool armoury = (arms > 0 && arms >= total * MinWeaponRecipeShare) || NameHas(def, "smith") || NameHas(def, "machining");
+                if (!tailoring && !armoury)
                 {
                     continue;
                 }
@@ -90,13 +104,24 @@ namespace Yuudong2Mod
                 def.comps ??= new List<CompProperties>();
                 if (!def.HasComp(typeof(CompApparelRepair)))
                 {
-                    def.comps.Add(new CompProperties_ApparelRepair());
+                    def.comps.Add(new CompProperties_ApparelRepair { kind = tailoring ? RepairKind.Apparel : RepairKind.Weapon });
                 }
                 BenchDefs.Add(def);
             }
         }
 
-        private static void CountRecipe(ThingDef bench, RecipeDef recipe, Dictionary<ThingDef, int> producing, Dictionary<ThingDef, int> apparel)
+        private static bool NameHas(ThingDef def, string part)
+        {
+            return def.defName.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        // 무기 수선 대상: 손에 드는 주무기. 모드가 들 수 있게 만든 목재 같은 것은 무기 분류에 없으므로 제외한다.
+        public static bool IsRepairableWeapon(ThingDef def)
+        {
+            return def.equipmentType == EquipmentType.Primary && (def.IsRangedWeapon || def.IsMeleeWeapon) && def.useHitPoints && def.IsWithinCategory(ThingCategoryDefOf.Weapons);
+        }
+
+        private static void CountRecipe(ThingDef bench, RecipeDef recipe, Dictionary<ThingDef, int> producing, Dictionary<ThingDef, int> apparel, Dictionary<ThingDef, int> weapons)
         {
             ThingDef product = recipe?.ProducedThingDef;
             if (bench == null || product == null)
@@ -110,11 +135,17 @@ namespace Yuudong2Mod
                 apparel.TryGetValue(bench, out int clothes);
                 apparel[bench] = clothes + 1;
             }
+            else if (IsRepairableWeapon(product))
+            {
+                weapons.TryGetValue(bench, out int arms);
+                weapons[bench] = arms + 1;
+            }
         }
 
+        // 부품·고급 부품과 AI 인격 코어(인격 무기 제작 재료)는 수선에 쓰지 않는다.
         public static bool IsExcludedMaterial(ThingDef def)
         {
-            return def == ThingDefOf.ComponentIndustrial || def == ThingDefOf.ComponentSpacer;
+            return def == ThingDefOf.ComponentIndustrial || def == ThingDefOf.ComponentSpacer || def == ThingDefOf.AIPersonaCore;
         }
 
         public static float HitPointsFraction(Thing thing)
@@ -123,16 +154,16 @@ namespace Yuudong2Mod
         }
 
         // 제작 비용(재질 포함)에서 부품·고급 부품을 빼고, 깎인 비율만큼 재료마다 올림. 새 리스트를 돌려준다.
-        public static List<ThingDefCountClass> RepairCost(Apparel apparel)
+        public static List<ThingDefCountClass> RepairCost(Thing item)
         {
             List<ThingDefCountClass> result = new List<ThingDefCountClass>();
-            float missing = 1f - HitPointsFraction(apparel);
+            float missing = 1f - HitPointsFraction(item);
             if (missing <= 0f)
             {
                 return result;
             }
 
-            List<ThingDefCountClass> cost = apparel.def.CostListAdjusted(apparel.Stuff, errorOnNullStuff: false);
+            List<ThingDefCountClass> cost = item.def.CostListAdjusted(item.Stuff, errorOnNullStuff: false);
             for (int i = 0; i < cost.Count; i++)
             {
                 ThingDefCountClass entry = cost[i];
@@ -148,30 +179,63 @@ namespace Yuudong2Mod
             return result;
         }
 
-        // 수선 작업량. 제작 작업량이 없는 옷도 최소 시간은 걸리게 한다.
-        public static float RepairWork(Apparel apparel)
+        // 수선 작업량. 제작 작업량이 없는 물건도 최소 시간은 걸리게 한다.
+        public static float RepairWork(Thing item)
         {
-            float workToMake = apparel.def.GetStatValueAbstract(StatDefOf.WorkToMake, apparel.Stuff);
-            return Mathf.Max(workToMake, 1000f) * (1f - HitPointsFraction(apparel));
+            float workToMake = item.def.GetStatValueAbstract(StatDefOf.WorkToMake, item.Stuff);
+            return Mathf.Max(workToMake, 1000f) * (1f - HitPointsFraction(item));
         }
 
-        public static int EquipTicks(Apparel apparel)
+        // 벗거나 내려놓고 다시 입거나 드는 시간. 무기는 착용 시간 능력치가 없어 최소 시간이 걸린다.
+        public static int EquipTicks(Thing item)
         {
-            return Mathf.Max(30, Mathf.RoundToInt(apparel.GetStatValue(StatDefOf.EquipDelay) * GenTicks.TicksPerRealSecond));
+            return Mathf.Max(30, Mathf.RoundToInt(item.GetStatValue(StatDefOf.EquipDelay) * GenTicks.TicksPerRealSecond));
         }
 
-        public static bool NeedsRepair(Pawn pawn, Apparel apparel)
+        // 그 정착민이 이 종류의 작업대에 맡길 수 있는 물건: 입은 옷, 또는 든 무기와 무기 2개 착용의 보조 무기.
+        public static IEnumerable<Thing> Items(Pawn pawn, RepairKind kind)
         {
-            if (!apparel.def.useHitPoints || HitPointsFraction(apparel) >= Threshold)
+            if (kind == RepairKind.Apparel)
+            {
+                if (pawn.apparel != null)
+                {
+                    foreach (Apparel apparel in pawn.apparel.WornApparel)
+                    {
+                        yield return apparel;
+                    }
+                }
+                yield break;
+            }
+            ThingWithComps primary = pawn.equipment?.Primary;
+            if (primary != null && IsRepairableWeapon(primary.def))
+            {
+                yield return primary;
+            }
+            GameComponent_WeaponPair pair = WeaponPairUtility.Active ? GameComponent_WeaponPair.Instance : null;
+            if (pair != null && pawn.inventory != null)
+            {
+                foreach (Thing thing in pawn.inventory.innerContainer)
+                {
+                    if (IsRepairableWeapon(thing.def) && pair.IsSidearmOf(pawn, thing))
+                    {
+                        yield return thing;
+                    }
+                }
+            }
+        }
+
+        public static bool NeedsRepair(Pawn pawn, Thing item)
+        {
+            if (!item.def.useHitPoints || HitPointsFraction(item) >= Threshold)
             {
                 return false;
             }
-            if (pawn.apparel.IsLocked(apparel))
+            if (item is Apparel apparel && pawn.apparel.IsLocked(apparel))
             {
                 return false;
             }
             tmpCost.Clear();
-            tmpCost.AddRange(apparel.def.CostListAdjusted(apparel.Stuff, errorOnNullStuff: false));
+            tmpCost.AddRange(item.def.CostListAdjusted(item.Stuff, errorOnNullStuff: false));
             for (int i = 0; i < tmpCost.Count; i++)
             {
                 if (tmpCost[i].thingDef != null && tmpCost[i].count > 0 && !IsExcludedMaterial(tmpCost[i].thingDef))
@@ -182,43 +246,29 @@ namespace Yuudong2Mod
             return false;
         }
 
-        public static bool AnyNeedsRepair(Pawn pawn)
+        public static bool AnyNeedsRepair(Pawn pawn, RepairKind kind)
         {
-            if (pawn.apparel == null)
-            {
-                return false;
-            }
-            List<Apparel> worn = pawn.apparel.WornApparel;
-            for (int i = 0; i < worn.Count; i++)
-            {
-                if (NeedsRepair(pawn, worn[i]))
-                {
-                    return true;
-                }
-            }
-            return false;
+            return Items(pawn, kind).Any(item => NeedsRepair(pawn, item));
         }
 
-        // 가장 많이 상한 옷부터, 쓸 수 있는 재료로 감당되는 옷만 고른다.
-        // available은 재료별로 쓸 수 있는 양, need에는 고른 옷들의 재료 합계가 들어간다.
-        public static List<Apparel> PlanRepair(Pawn pawn, Func<ThingDef, int> available, Dictionary<ThingDef, int> need)
+        public static bool AnyNeedsRepair(Pawn pawn)
+        {
+            return Kinds.Any(kind => AnyNeedsRepair(pawn, kind));
+        }
+
+        public static IEnumerable<RepairKind> KindsNeedingRepair(Pawn pawn)
+        {
+            return Kinds.Where(kind => AnyNeedsRepair(pawn, kind));
+        }
+
+        // 가장 많이 상한 것부터, 쓸 수 있는 재료로 감당되는 것만 고른다.
+        // available은 재료별로 쓸 수 있는 양, need에는 고른 것들의 재료 합계가 들어간다.
+        public static List<Thing> PlanRepair(Pawn pawn, RepairKind kind, Func<ThingDef, int> available, Dictionary<ThingDef, int> need)
         {
             need.Clear();
-            List<Apparel> result = new List<Apparel>();
-            if (pawn.apparel == null)
-            {
-                return result;
-            }
-
+            List<Thing> result = new List<Thing>();
             tmpCandidates.Clear();
-            List<Apparel> worn = pawn.apparel.WornApparel;
-            for (int i = 0; i < worn.Count; i++)
-            {
-                if (NeedsRepair(pawn, worn[i]))
-                {
-                    tmpCandidates.Add(worn[i]);
-                }
-            }
+            tmpCandidates.AddRange(Items(pawn, kind).Where(item => NeedsRepair(pawn, item)));
             tmpCandidates.Sort((a, b) =>
             {
                 int byHp = HitPointsFraction(a).CompareTo(HitPointsFraction(b));
@@ -228,8 +278,8 @@ namespace Yuudong2Mod
             Dictionary<ThingDef, int> availableCache = new Dictionary<ThingDef, int>();
             for (int i = 0; i < tmpCandidates.Count; i++)
             {
-                Apparel apparel = tmpCandidates[i];
-                List<ThingDefCountClass> cost = RepairCost(apparel);
+                Thing item = tmpCandidates[i];
+                List<ThingDefCountClass> cost = RepairCost(item);
                 if (cost.Count == 0)
                 {
                     continue;
@@ -256,7 +306,7 @@ namespace Yuudong2Mod
                     continue;
                 }
 
-                result.Add(apparel);
+                result.Add(item);
                 for (int j = 0; j < cost.Count; j++)
                 {
                     need.TryGetValue(cost[j].thingDef, out int already);
@@ -273,7 +323,7 @@ namespace Yuudong2Mod
                 && pawn.CanReach(thing, PathEndMode.ClosestTouch, Danger.Some);
         }
 
-        // 이 정착민의 옷을 맡아 둔 재봉대.
+        // 이 정착민의 옷이나 무기를 맡아 둔 작업대.
         public static CompApparelRepair BenchHolding(Pawn pawn)
         {
             Map map = pawn.Map;
@@ -292,8 +342,13 @@ namespace Yuudong2Mod
             return null;
         }
 
-        // 비어 있고 지금 쓸 수 있는 재봉대 중 갈 수 있는 가장 가까운 것.
-        public static CompApparelRepair FindFreeBench(Pawn pawn)
+        public static bool IsRepairing(Pawn pawn)
+        {
+            return pawn.Spawned && BenchDefs.Count > 0 && BenchHolding(pawn) != null;
+        }
+
+        // 그 종류를 고치는, 비어 있고 지금 쓸 수 있는 작업대 중 갈 수 있는 가장 가까운 것.
+        public static CompApparelRepair FindFreeBench(Pawn pawn, RepairKind kind)
         {
             Map map = pawn.Map;
             List<CompApparelRepair> candidates = new List<CompApparelRepair>();
@@ -304,7 +359,7 @@ namespace Yuudong2Mod
                 {
                     Thing bench = benches[j];
                     CompApparelRepair comp = bench.TryGetComp<CompApparelRepair>();
-                    if (comp == null || bench.Faction != Faction.OfPlayer)
+                    if (comp == null || comp.Kind != kind || bench.Faction != Faction.OfPlayer)
                     {
                         continue;
                     }
@@ -331,6 +386,8 @@ namespace Yuudong2Mod
 
     public class CompProperties_ApparelRepair : CompProperties
     {
+        public RepairKind kind = RepairKind.Apparel;
+
         public CompProperties_ApparelRepair()
         {
             compClass = typeof(CompApparelRepair);
@@ -344,7 +401,7 @@ namespace Yuudong2Mod
         Done,
     }
 
-    // 재봉대가 수선 재료와 맡긴 옷을 들고 있게 한다. 수선은 맡긴 정착민이 재봉대 앞에서 일하는 동안 진행된다.
+    // 작업대가 수선 재료와 맡긴 옷·무기를 들고 있게 한다. 수선은 맡긴 정착민이 작업대 앞에서 일하는 동안 진행된다.
     public class CompApparelRepair : ThingComp, IThingHolder
     {
         private ThingOwner<Thing> innerContainer;
@@ -357,9 +414,12 @@ namespace Yuudong2Mod
 
         private Pawn user;
 
-        private List<Apparel> repairing = new List<Apparel>();
+        private List<Thing> repairing = new List<Thing>();
 
         private List<Apparel> forcedApparel = new List<Apparel>();
+
+        // 손에 들고 있던 무기. 다시 손에 쥐어 준다(나머지는 보조 무기로 소지품에 넣는다).
+        private List<Thing> wielded = new List<Thing>();
 
         private static readonly Dictionary<ThingDef, int> tmpNeed = new Dictionary<ThingDef, int>();
 
@@ -375,7 +435,12 @@ namespace Yuudong2Mod
 
         public Pawn User => user;
 
-        public IReadOnlyList<Apparel> Repairing => repairing;
+        public IReadOnlyList<Thing> Repairing => repairing;
+
+        public RepairKind Kind => ((CompProperties_ApparelRepair)props).kind;
+
+        // 이 작업대가 만드는 물건의 작업 효과와 소리(재봉, 단조, 기계 가공).
+        public RecipeDef WorkRecipe => parent.def.AllRecipes.FirstOrDefault(r => r.effectWorking != null || r.soundWorking != null);
 
         public float Progress => workTotal > 0f ? Mathf.Clamp01(1f - workLeft / workTotal) : 0f;
 
@@ -406,13 +471,16 @@ namespace Yuudong2Mod
             Scribe_References.Look(ref user, "yuudong2RepairUser");
             Scribe_Collections.Look(ref repairing, "yuudong2Repairing", LookMode.Reference);
             Scribe_Collections.Look(ref forcedApparel, "yuudong2RepairForced", LookMode.Reference);
+            Scribe_Collections.Look(ref wielded, "yuudong2RepairWielded", LookMode.Reference);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 innerContainer ??= new ThingOwner<Thing>(this, oneStackOnly: false);
-                repairing ??= new List<Apparel>();
+                repairing ??= new List<Thing>();
                 forcedApparel ??= new List<Apparel>();
+                wielded ??= new List<Thing>();
                 repairing.RemoveAll(x => x == null);
                 forcedApparel.RemoveAll(x => x == null);
+                wielded.RemoveAll(x => x == null);
                 if (state != ApparelRepairState.Idle && (user == null || repairing.Count == 0))
                 {
                     ResetToIdle();
@@ -435,7 +503,7 @@ namespace Yuudong2Mod
             for (int i = 0; i < innerContainer.Count; i++)
             {
                 Thing thing = innerContainer[i];
-                if (thing.def == def && !(thing is Apparel apparel && repairing.Contains(apparel)))
+                if (thing.def == def && !repairing.Contains(thing))
                 {
                     count += thing.stackCount;
                 }
@@ -443,14 +511,14 @@ namespace Yuudong2Mod
             return count;
         }
 
-        // 들어 있는 재료로 감당되는 옷을 벗겨 넣고 수선을 시작한다. 시작했으면 true.
+        // 들어 있는 재료로 감당되는 옷을 벗겨 넣거나 무기를 내려놓고 수선을 시작한다. 시작했으면 true.
         public bool TryStartRepair(Pawn pawn)
         {
             if (state != ApparelRepairState.Idle)
             {
                 return false;
             }
-            List<Apparel> plan = ApparelRepairUtility.PlanRepair(pawn, CountContained, tmpNeed);
+            List<Thing> plan = ApparelRepairUtility.PlanRepair(pawn, Kind, CountContained, tmpNeed);
             if (plan.Count == 0)
             {
                 return false;
@@ -462,27 +530,21 @@ namespace Yuudong2Mod
             }
             tmpNeed.Clear();
 
-            // 남은 재료는 꺼내 두고, 옷만 넣는다.
+            // 남은 재료는 꺼내 두고, 고칠 것만 넣는다.
             EjectContents(parent.MapHeld);
 
             repairing.Clear();
             forcedApparel.Clear();
+            wielded.Clear();
             workTotal = 0f;
             for (int i = 0; i < plan.Count; i++)
             {
-                Apparel apparel = plan[i];
-                workTotal += ApparelRepairUtility.RepairWork(apparel);
-                if (pawn.outfits?.forcedHandler != null && pawn.outfits.forcedHandler.IsForced(apparel))
+                Thing item = plan[i];
+                workTotal += ApparelRepairUtility.RepairWork(item);
+                if (TakeFrom(pawn, item))
                 {
-                    forcedApparel.Add(apparel);
+                    repairing.Add(item);
                 }
-                pawn.apparel.Remove(apparel);
-                if (!innerContainer.TryAdd(apparel, canMergeWithExistingStacks: false))
-                {
-                    GenPlace.TryPlaceThing(apparel, DropCell, parent.Map, ThingPlaceMode.Near);
-                    continue;
-                }
-                repairing.Add(apparel);
             }
             if (repairing.Count == 0)
             {
@@ -497,7 +559,39 @@ namespace Yuudong2Mod
             return true;
         }
 
-        // 정착민이 재봉대 앞에서 일한 만큼 진행하고 제작 경험치를 준다. 전력이 끊긴 전기 재봉대는 멈춘다.
+        // 옷은 벗기고, 든 무기는 손에서, 보조 무기는 소지품에서 꺼내 작업대에 넣는다. 넣지 못하면 작업대 앞에 내려놓는다.
+        private bool TakeFrom(Pawn pawn, Thing item)
+        {
+            bool taken;
+            if (item is Apparel apparel)
+            {
+                if (pawn.outfits?.forcedHandler != null && pawn.outfits.forcedHandler.IsForced(apparel))
+                {
+                    forcedApparel.Add(apparel);
+                }
+                pawn.apparel.Remove(apparel);
+                taken = innerContainer.TryAdd(apparel, canMergeWithExistingStacks: false);
+            }
+            else if (item == pawn.equipment?.Primary)
+            {
+                taken = pawn.equipment.TryTransferEquipmentToContainer((ThingWithComps)item, innerContainer);
+                if (taken)
+                {
+                    wielded.Add(item);
+                }
+            }
+            else
+            {
+                taken = pawn.inventory.innerContainer.TryTransferToContainer(item, innerContainer, canMergeWithExistingStacks: false);
+            }
+            if (!taken && !item.Spawned && item.ParentHolder == null)
+            {
+                GenPlace.TryPlaceThing(item, DropCell, parent.Map, ThingPlaceMode.Near);
+            }
+            return taken;
+        }
+
+        // 정착민이 작업대 앞에서 일한 만큼 진행하고 제작 경험치를 준다. 전력이 끊긴 전기 작업대는 멈춘다.
         public void DoWork(int ticks, Pawn worker = null)
         {
             if (state != ApparelRepairState.Working || !Usable)
@@ -553,7 +647,8 @@ namespace Yuudong2Mod
             state = ApparelRepairState.Done;
         }
 
-        // 다 고친 옷을 꺼내 입힌다. 못 입는 옷은 앞에 내려놓는다.
+        // 다 고친 것을 돌려준다. 옷은 입히고, 손에 들던 무기는 다시 쥐어 주고, 나머지 무기는 보조 무기로 소지품에 넣는다.
+        // 입거나 들 수 없으면 앞에 내려놓는다.
         public void RetrieveFor(Pawn pawn)
         {
             if (state != ApparelRepairState.Done || pawn != user)
@@ -562,29 +657,56 @@ namespace Yuudong2Mod
             }
             for (int i = 0; i < repairing.Count; i++)
             {
-                Apparel apparel = repairing[i];
-                if (!innerContainer.Contains(apparel))
+                Thing item = repairing[i];
+                if (!innerContainer.Contains(item))
                 {
                     continue;
                 }
-                innerContainer.Remove(apparel);
-                if (ApparelUtility.HasPartsToWear(pawn, apparel.def) && apparel.PawnCanWear(pawn, ignoreGender: true))
+                innerContainer.Remove(item);
+                if (!GiveBack(pawn, item))
                 {
-                    pawn.apparel.Wear(apparel, dropReplacedApparel: true);
-                    if (forcedApparel.Contains(apparel) && pawn.outfits?.forcedHandler != null)
-                    {
-                        pawn.outfits.forcedHandler.SetForced(apparel, forced: true);
-                    }
-                }
-                else
-                {
-                    GenPlace.TryPlaceThing(apparel, pawn.Position, pawn.Map, ThingPlaceMode.Near);
+                    GenPlace.TryPlaceThing(item, pawn.Position, pawn.Map, ThingPlaceMode.Near);
                 }
             }
             ResetToIdle();
         }
 
-        // 맡긴 정착민이 죽었거나 이 맵에 없으면 옷을 꺼내 재봉대를 비운다.
+        private bool GiveBack(Pawn pawn, Thing item)
+        {
+            if (item is Apparel apparel)
+            {
+                if (!ApparelUtility.HasPartsToWear(pawn, apparel.def) || !apparel.PawnCanWear(pawn, ignoreGender: true))
+                {
+                    return false;
+                }
+                pawn.apparel.Wear(apparel, dropReplacedApparel: true);
+                if (forcedApparel.Contains(apparel) && pawn.outfits?.forcedHandler != null)
+                {
+                    pawn.outfits.forcedHandler.SetForced(apparel, forced: true);
+                }
+                return true;
+            }
+            if (!(item is ThingWithComps weapon) || pawn.equipment == null || !EquipmentUtility.CanEquip(weapon, pawn))
+            {
+                return false;
+            }
+            if (wielded.Contains(item) && pawn.equipment.Primary == null)
+            {
+                pawn.equipment.AddEquipment(weapon);
+                return true;
+            }
+            if (pawn.inventory == null || !pawn.inventory.innerContainer.TryAdd(weapon))
+            {
+                return false;
+            }
+            if (WeaponPairUtility.Active)
+            {
+                GameComponent_WeaponPair.Instance?.MarkSidearm(pawn, weapon);
+            }
+            return true;
+        }
+
+        // 맡긴 정착민이 죽었거나 이 맵에 없으면 맡긴 것을 꺼내 작업대를 비운다.
         public void ReleaseIfAbandoned()
         {
             if (state != ApparelRepairState.Idle && (user == null || user.Dead || user.Destroyed || user.MapHeld != parent.MapHeld))
@@ -595,7 +717,7 @@ namespace Yuudong2Mod
 
         private IntVec3 DropCell => parent.Spawned && parent.def.hasInteractionCell ? parent.InteractionCell : parent.PositionHeld;
 
-        // 내용물을 모두 앞에 꺼낸다. 수선 중이던 옷은 진행한 만큼만 고쳐진다.
+        // 내용물을 모두 앞에 꺼낸다. 수선 중이던 것은 진행한 만큼만 고쳐진다.
         public void EjectContents(Map map)
         {
             if (state == ApparelRepairState.Working)
@@ -603,8 +725,8 @@ namespace Yuudong2Mod
                 float progress = Progress;
                 for (int i = 0; i < repairing.Count; i++)
                 {
-                    Apparel apparel = repairing[i];
-                    apparel.HitPoints = Mathf.Min(apparel.MaxHitPoints, apparel.HitPoints + Mathf.FloorToInt((apparel.MaxHitPoints - apparel.HitPoints) * progress));
+                    Thing item = repairing[i];
+                    item.HitPoints = Mathf.Min(item.MaxHitPoints, item.HitPoints + Mathf.FloorToInt((item.MaxHitPoints - item.HitPoints) * progress));
                 }
             }
             if (innerContainer.Count > 0 && map != null)
@@ -623,6 +745,7 @@ namespace Yuudong2Mod
             user = null;
             repairing.Clear();
             forcedApparel.Clear();
+            wielded.Clear();
             workLeft = 0f;
             workTotal = 0f;
         }
@@ -661,12 +784,21 @@ namespace Yuudong2Mod
             switch (state)
             {
                 case ApparelRepairState.Working:
-                    return "Yuudong2.ApparelRepair.Working".Translate(user.LabelShort, repairing.Count, Progress.ToStringPercent());
+                    return RepairText.Key(Kind, "Working").Translate(user.LabelShort, repairing.Count, Progress.ToStringPercent());
                 case ApparelRepairState.Done:
-                    return "Yuudong2.ApparelRepair.Done".Translate(user.LabelShort);
+                    return RepairText.Key(Kind, "Done").Translate(user.LabelShort);
                 default:
                     return innerContainer.Count > 0 ? (string)"Yuudong2.ApparelRepair.Contents".Translate(innerContainer.ContentsString) : null;
             }
+        }
+    }
+
+    public static class RepairText
+    {
+        // 종류마다 다른 문구: Yuudong2.ApparelRepair.* / Yuudong2.WeaponRepair.*
+        public static string Key(RepairKind kind, string name)
+        {
+            return (kind == RepairKind.Weapon ? "Yuudong2.WeaponRepair." : "Yuudong2.ApparelRepair.") + name;
         }
     }
 
@@ -681,7 +813,7 @@ namespace Yuudong2Mod
         // 수선하는 중에 이보다 높은 우선순위(배고픔 9.5)만 끼어든다.
         public const float InterruptPriority = 9.4f;
 
-        // 재봉대나 재료가 없어 못 간 정착민은 이만큼 지난 뒤에 다시 알아본다.
+        // 작업대나 재료가 없어 못 간 정착민은 이만큼 지난 뒤에 다시 알아본다.
         private const int RetryInterval = GenDate.TicksPerHour;
 
         private static readonly Dictionary<int, int> nextTryTick = new Dictionary<int, int>();
@@ -692,7 +824,7 @@ namespace Yuudong2Mod
 
         public override float GetPriority(Pawn pawn)
         {
-            if (pawn.apparel == null || !pawn.Spawned || ApparelRepairUtility.BenchDefs.Count == 0)
+            if (!pawn.Spawned || ApparelRepairUtility.BenchDefs.Count == 0)
             {
                 return 0f;
             }
@@ -743,24 +875,36 @@ namespace Yuudong2Mod
                 return JobMaker.MakeJob(ApparelRepairDefOf.Yuudong2_RepairApparel, held);
             }
 
-            if (Waiting(pawn) || !ApparelRepairUtility.AnyNeedsRepair(pawn))
+            if (Waiting(pawn))
             {
                 return null;
             }
-            CompApparelRepair comp = ApparelRepairUtility.FindFreeBench(pawn);
-            if (comp == null)
-            {
-                return GiveUp(pawn);
-            }
-
-            // 맵에서 가져올 수 있는 재료로 감당되는 옷만 고른다.
+            // 옷과 무기 중 고칠 것이 있고, 그 종류를 고치는 빈 작업대가 있고, 맵의 재료로 감당되는 첫 종류를 고친다.
             Map map = pawn.Map;
-            List<Apparel> plan = ApparelRepairUtility.PlanRepair(pawn, def => comp.CountContained(def) + CountAvailable(pawn, map, def), tmpNeed);
-            if (plan.Count == 0)
+            foreach (RepairKind kind in ApparelRepairUtility.KindsNeedingRepair(pawn).ToList())
             {
-                return GiveUp(pawn);
+                CompApparelRepair comp = ApparelRepairUtility.FindFreeBench(pawn, kind);
+                if (comp == null)
+                {
+                    continue;
+                }
+                List<Thing> plan = ApparelRepairUtility.PlanRepair(pawn, kind, def => comp.CountContained(def) + CountAvailable(pawn, map, def), tmpNeed);
+                if (plan.Count == 0)
+                {
+                    continue;
+                }
+                Job job = MakeJob(pawn, map, comp);
+                if (job != null)
+                {
+                    return job;
+                }
             }
+            return GiveUp(pawn);
+        }
 
+        // tmpNeed의 재료 중 작업대에 없는 만큼을 가까운 더미부터 잡에 넣는다. 다 모을 수 없으면 null.
+        private static Job MakeJob(Pawn pawn, Map map, CompApparelRepair comp)
+        {
             Job job = JobMaker.MakeJob(ApparelRepairDefOf.Yuudong2_RepairApparel, comp.parent);
             foreach (KeyValuePair<ThingDef, int> entry in tmpNeed)
             {
@@ -791,7 +935,7 @@ namespace Yuudong2Mod
                 tmpCandidates.Clear();
                 if (remaining > 0)
                 {
-                    return GiveUp(pawn);
+                    return null;
                 }
             }
             tmpNeed.Clear();
@@ -813,8 +957,8 @@ namespace Yuudong2Mod
         }
     }
 
-    // 한 잡으로 단계를 이어 간다: 재료 넣기 → 옷 벗어 맡기기 → 재봉대에서 수선하기 → 다시 입기.
-    // 도중에 끊기면 (밥 먹으러 가는 등) JobGiver가 같은 잡을 다시 주고, 재봉대 상태에 따라 지난 단계는 건너뛴다.
+    // 한 잡으로 단계를 이어 간다: 재료 넣기 → 옷 벗어(무기 내려놓아) 맡기기 → 작업대에서 수선하기 → 다시 입기(들기).
+    // 도중에 끊기면 (밥 먹으러 가는 등) JobGiver가 같은 잡을 다시 주고, 작업대 상태에 따라 지난 단계는 건너뛴다.
     public class JobDriver_RepairApparel : JobDriver
     {
         private const TargetIndex BenchInd = TargetIndex.A;
@@ -849,15 +993,16 @@ namespace Yuudong2Mod
         public override string GetReport()
         {
             CompApparelRepair comp = Comp;
+            RepairKind kind = comp?.Kind ?? RepairKind.Apparel;
             if (comp != null && comp.HasClothesOf(pawn))
             {
-                return (comp.State == ApparelRepairState.Done ? "Yuudong2.ApparelRepair.ReportDressing" : "Yuudong2.ApparelRepair.ReportRepairing").Translate();
+                return RepairText.Key(kind, comp.State == ApparelRepairState.Done ? "ReportDressing" : "ReportRepairing").Translate();
             }
             if (pawn.carryTracker?.CarriedThing != null || !job.GetTargetQueue(MaterialInd).NullOrEmpty())
             {
-                return "Yuudong2.ApparelRepair.ReportLoading".Translate();
+                return RepairText.Key(kind, "ReportLoading").Translate();
             }
-            return "Yuudong2.ApparelRepair.ReportUndressing".Translate();
+            return RepairText.Key(kind, "ReportUndressing").Translate();
         }
 
         protected override IEnumerable<Toil> MakeNewToils()
@@ -866,7 +1011,7 @@ namespace Yuudong2Mod
             this.FailOnBurningImmobile(BenchInd);
             this.FailOn(() => Comp == null || (Comp.State != ApparelRepairState.Idle && !Comp.HasClothesOf(pawn)));
 
-            // 옷을 맡기기 전에 끊기면 넣어 둔 재료를 재봉대 앞에 꺼내 둔다.
+            // 맡기기 전에 끊기면 넣어 둔 재료를 작업대 앞에 꺼내 둔다.
             AddFinishAction(_ =>
             {
                 CompApparelRepair comp = Comp;
@@ -901,7 +1046,7 @@ namespace Yuudong2Mod
 
             yield return gotoBench;
 
-            // 2. 상한 옷을 벗어 넣는다. 벗는 데는 옷마다 착용 시간만큼 걸린다.
+            // 2. 상한 옷을 벗어(무기를 내려놓아) 넣는다. 하나마다 착용 시간만큼 걸린다.
             Toil undress = ToilMaker.MakeToil("Yuudong2_RepairUndress");
             undress.initAction = () =>
             {
@@ -910,7 +1055,7 @@ namespace Yuudong2Mod
                     ReadyForNextToil();
                     return;
                 }
-                List<Apparel> plan = ApparelRepairUtility.PlanRepair(pawn, Comp.CountContained, new Dictionary<ThingDef, int>());
+                List<Thing> plan = ApparelRepairUtility.PlanRepair(pawn, Comp.Kind, Comp.CountContained, new Dictionary<ThingDef, int>());
                 if (plan.Count == 0)
                 {
                     JobGiver_RepairApparel.Postpone(pawn);
@@ -945,7 +1090,7 @@ namespace Yuudong2Mod
             undress.WithProgressBar(BenchInd, () => phaseTicksTotal > 0 ? 1f - (float)phaseTicksLeft / phaseTicksTotal : 0f);
             yield return undress;
 
-            // 3. 재봉대에서 수선한다. 의자가 있으면 앉아서 편안함을 얻는다. 배고프면 밥을 먹으러 간다.
+            // 3. 작업대에서 수선한다. 의자가 있으면 앉아서 편안함을 얻는다. 배고프면 밥을 먹으러 간다.
             Toil repair = ToilMaker.MakeToil("Yuudong2_RepairWork");
             int sinceOverrideCheck = 0;
             repair.initAction = () =>
@@ -978,11 +1123,11 @@ namespace Yuudong2Mod
             repair.handlingFacing = true;
             repair.defaultCompleteMode = ToilCompleteMode.Never;
             repair.WithProgressBar(BenchInd, () => Comp.Progress);
-            repair.WithEffect(() => DefDatabase<EffecterDef>.GetNamedSilentFail("Tailor"), BenchInd);
-            repair.PlaySustainerOrSound(() => DefDatabase<SoundDef>.GetNamedSilentFail("Recipe_Tailor"));
+            repair.WithEffect(() => Comp?.WorkRecipe?.effectWorking, BenchInd);
+            repair.PlaySustainerOrSound(() => Comp?.WorkRecipe?.soundWorking);
             yield return repair;
 
-            // 4. 다 고친 옷을 꺼내 입는다.
+            // 4. 다 고친 것을 꺼내 입는다(든다).
             Toil dress = ToilMaker.MakeToil("Yuudong2_RepairDress");
             dress.initAction = () =>
             {
@@ -991,15 +1136,7 @@ namespace Yuudong2Mod
                     EndJobWith(JobCondition.Incompletable);
                     return;
                 }
-                phaseTicksTotal = 0;
-                ThingOwner held = Comp.GetDirectlyHeldThings();
-                for (int i = 0; i < held.Count; i++)
-                {
-                    if (held[i] is Apparel apparel)
-                    {
-                        phaseTicksTotal += ApparelRepairUtility.EquipTicks(apparel);
-                    }
-                }
+                phaseTicksTotal = Comp.Repairing.Sum(ApparelRepairUtility.EquipTicks);
                 phaseTicksLeft = Mathf.Max(1, phaseTicksTotal);
                 pawn.pather.StopDead();
             };
@@ -1020,8 +1157,8 @@ namespace Yuudong2Mod
         }
     }
 
-    // 수선을 맡긴 옷은 재봉대 안에 들어가 있어서, "착용 중인 것도 세기"로 개수를 맞추는 작업이 그 옷을 없는 것으로 보고 더 만든다.
-    // 수선 중인 옷도 주인이 입고 있는 것으로 센다.
+    // 수선을 맡긴 옷·무기는 작업대 안에 들어가 있어서, "착용 중인 것도 세기"로 개수를 맞추는 작업이 그것을 없는 것으로 보고 더 만든다.
+    // 수선 중인 것도 주인이 지니고 있는 것으로 센다.
     [HarmonyPatchCategory(Features.BenchApparelRepair)]
     [HarmonyPatch(typeof(RecipeWorkerCounter), nameof(RecipeWorkerCounter.CountProducts))]
     internal static class RecipeWorkerCounter_CountProducts_ApparelRepair_Patch
@@ -1035,7 +1172,7 @@ namespace Yuudong2Mod
             }
 
             ThingDef def = __instance.recipe.products[0].thingDef;
-            if (!def.IsApparel)
+            if (!def.IsApparel && !ApparelRepairUtility.IsRepairableWeapon(def))
             {
                 return;
             }
@@ -1052,7 +1189,7 @@ namespace Yuudong2Mod
                         continue;
                     }
 
-                    IReadOnlyList<Apparel> repairing = comp.Repairing;
+                    IReadOnlyList<Thing> repairing = comp.Repairing;
                     for (int k = 0; k < repairing.Count; k++)
                     {
                         if (__instance.CountValidThing(repairing[k], bill, def))
